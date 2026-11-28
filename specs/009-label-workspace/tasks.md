@@ -56,6 +56,14 @@
 - [X] T012 Executar os testes de `tests/Feature/Frontend/LabelIndexScreenTest.php`, os testes relacionados em `tests/Feature/Frontend` e a suíte `php artisan test`; corrigir somente falhas introduzidas por T004–T011.
 - [X] T013 Executar `vendor\bin\pint --test`, `git diff --check` e validar manualmente o roteiro em `specs/009-label-workspace/quickstart.md`; registrar os resultados sem alterar escopo.
 
+## Phase 5: Interface em português claro
+
+**Purpose**: Padronizar instruções, erros e avisos visíveis em português do Brasil e remover identificadores internos de Feature das telas, sem alterar regras ou bloqueios.
+
+- [X] T014 Configurar `pt_BR` como idioma e fallback padrão em `config/app.php`, `.env.example` e `phpunit.xml`; adicionar `lang/pt_BR/validation.php` com mensagens e nomes de atributos usados pelos Form Requests.
+- [X] T015 Atualizar os textos visíveis em `resources/views/rotulonutri/` e `resources/js/rotulonutri/` para português claro, substituir nomes/números internos por rótulos descritivos e manter motivos de indisponibilidade e bloqueio.
+- [ ] T016 Acrescentar verificações em `tests/Feature/Frontend/ShellTest.php`, `tests/Feature/Frontend/NutritionTableScreenTest.php` e `tests/Feature/Frontend/LabelIndexScreenTest.php` para idioma de validação, avisos e ausência de menções internas; executar suíte, build e verificações de diff.
+
 ## Dependencies & Execution Order
 
 ### Phase Dependencies

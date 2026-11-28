@@ -29,6 +29,7 @@ class LabelIndexScreenTest extends TestCase
 
         $response->assertOk();
         $response->assertSee('Nenhuma execução de rótulo disponível');
+        $response->assertDontSee('Feature 005');
         $response->assertDontSee('Resultado de demonstração');
         $this->assertSame($initialCount, DeclaredNutritionCalculation::query()->count());
     }
@@ -100,6 +101,24 @@ class LabelIndexScreenTest extends TestCase
         $response->assertOk();
         $response->assertSee('href="'.route('labels.index').'"', false);
         $response->assertDontSee('Configurações');
+    }
+
+    public function test_hides_internal_feature_references_in_persisted_causes(): void
+    {
+        $calculation = $this->createDeclaredCalculation(false, '2026-11-26 10:00:00');
+        $calculation->causes()->create([
+            'scope' => 'LABEL_READINESS',
+            'scope_key' => 'LABEL_READINESS',
+            'category' => 'REGULATORY_BLOCK',
+            'code' => 'DECLARATION_UNAVAILABLE',
+            'detail' => 'Feature 005 aguarda referências regulatórias.',
+        ]);
+
+        $response = $this->get('/rotulos');
+
+        $response->assertOk();
+        $response->assertDontSee('Feature 005');
+        $response->assertSee('etapa aguarda referências regulatórias.');
     }
 
     private function createDeclaredCalculation(bool $isLabelReady, string $createdAt): DeclaredNutritionCalculation

@@ -5,7 +5,7 @@
 **Created**: 2026-11-27
 **Status**: Clarify concluído — pronto para Plan
 **Constitution**: 2.0.0
-**Input**: Continuação do fechamento da interface: tornar disponível a consulta de execuções existentes na área “Rótulos” e remover a área “Configurações”, que não é necessária.
+**Input**: Continuação do fechamento da interface: tornar disponível a consulta de execuções existentes na área “Rótulos”, remover a área “Configurações” e padronizar mensagens visíveis em português claro.
 
 ## Contexto e limites
 
@@ -37,6 +37,7 @@ Como pessoa usuária do NutriLabel, quero consultar as execuções de declaraç�
 3. **Given** que não há execuções de declaração, **When** a pessoa abre “Rótulos”, **Then** é apresentada uma mensagem de lista vazia, sem criar cálculos ou dados de demonstração.
 4. **Given** uma execução existente, **When** a pessoa solicita sua montagem, **Then** somente aquela execução é consultada; abrir a montagem não recalcula nem modifica qualquer histórico.
 5. **Given** que a pessoa abre qualquer tela desta interface, **When** a navegação é apresentada, **Then** não existe item de menu nem página “Configurações”.
+6. **Given** qualquer tela ou falha de validação, **When** uma instrução, erro ou aviso é apresentado, **Then** o texto está em português do Brasil e não expõe nomes ou números internos de Features.
 
 ### Edge Cases
 
@@ -61,6 +62,7 @@ Como pessoa usuária do NutriLabel, quero consultar as execuções de declaraç�
 - **FR-009**: Nenhuma funcionalidade desta Feature MUST inserir, aprovar ou ativar valores MAP, ENE, VDR, fatores, conversões ou referências sem os fundamentos e evidências exigidos pela Constitution e pelas Features 004 e 005.
 - **FR-010**: Resultados preservados MUST continuar distinguindo o cálculo exato anterior à declaração, os valores declarados e a prontidão para rotulagem, conforme o contrato vigente da Feature 005.
 - **FR-011**: Esta Feature MUST NOT alterar regras, fontes, resultados históricos ou contratos das Features 001–008, nem remover avisos de bloqueio regulatório enquanto a causa persistir.
+- **FR-012**: Todos os textos visíveis à pessoa usuária, incluindo instruções de preenchimento, validações, erros e avisos de indisponibilidade, MUST estar em português do Brasil. Identificadores e nomes internos de Features MUST NOT aparecer na interface; nomes de etapas devem ser descritivos e as causas devem continuar compreensíveis sem ocultar bloqueios.
 
 ### Key Entities
 
@@ -76,6 +78,8 @@ Como pessoa usuária do NutriLabel, quero consultar as execuções de declaraç�
 - **SC-003**: Consultar uma execução histórica não modifica seu conteúdo ou snapshot.
 - **SC-004**: Quando não existir execução, a área informa a lista vazia sem exibir qualquer valor nutricional fictício.
 - **SC-005**: A interface da Feature MUST NOT apresentar item ou página “Configurações”.
+- **SC-006**: Nas telas principais e mensagens dinâmicas verificadas, há zero menções visíveis a nomes ou números internos de Feature.
+- **SC-007**: As mensagens de validação para campos obrigatórios e valores inválidos são exibidas em português do Brasil, incluindo erros retornados pelo servidor.
 
 ## Assumptions
 
@@ -83,4 +87,5 @@ Como pessoa usuária do NutriLabel, quero consultar as execuções de declaraç�
 - Os gates técnicos e regulatórios atuais continuam autoritativos. Aprovação administrativa de desenvolvimento não transforma uma referência em validação nutricional ou normativa.
 - A Feature 008 continua responsável pelo fluxo de receita e pelas mensagens de bloqueio; a ausência de uma execução válida da Feature 005 é mostrada honestamente até que referências reais, autorizadas e compatíveis permitam produzi-la.
 - O uso interno da empresa não requer autenticação nesta Feature; exposição pública permanece fora do escopo e não é autorizada por esta decisão.
+- Mensagens dinâmicas originadas no servidor podem conter referências internas às etapas; a interface deve apresentá-las com nomes compreensíveis, sem exibir identificadores de Feature nem remover o motivo do bloqueio.
 - A exportação e apresentação final de arquivos permanecem fora do escopo desta Feature.

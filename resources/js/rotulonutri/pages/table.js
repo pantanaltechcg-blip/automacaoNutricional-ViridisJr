@@ -1,11 +1,12 @@
 import { loadStageReport } from '../draft.js';
+import { presentUserMessage } from '../errors.js';
 import { extractLabelReadiness, renderDeclaredTable } from './table-format.js';
 
 const STAGE_LABELS = {
     RECIPE_SAVED: 'Receita salva',
-    CALC_003: 'Cálculo nutricional base (Feature 003)',
-    SERVING_004: 'Porção e %VD (Feature 004)',
-    DECLARED_005: 'Valores declarados e arredondamento (Feature 005)',
+    CALC_003: 'Cálculo nutricional base',
+    SERVING_004: 'Cálculo por porção e %VD',
+    DECLARED_005: 'Valores para declaração',
 };
 
 const STATE_BADGES = {
@@ -40,11 +41,11 @@ export function init() {
 
             const name = document.createElement('span');
             name.className = 'font-medium text-rn-ink';
-            name.textContent = STAGE_LABELS[s.stage] || s.stage;
+            name.textContent = STAGE_LABELS[s.stage] || 'Etapa do processo';
 
             const badge = document.createElement('span');
             badge.className = 'font-semibold ' + (s.state === 'DONE' ? 'text-rn-primary' : 'text-rn-danger');
-            badge.textContent = STATE_BADGES[s.state] || s.state;
+            badge.textContent = STATE_BADGES[s.state] || 'Não disponível';
 
             top.append(name, badge);
             li.appendChild(top);
@@ -52,7 +53,7 @@ export function init() {
             if (s.cause) {
                 const cause = document.createElement('p');
                 cause.className = 'text-rn-muted';
-                cause.textContent = s.cause;
+                cause.textContent = presentUserMessage(s.cause);
                 li.appendChild(cause);
             }
 
@@ -88,10 +89,10 @@ export function init() {
         readinessBanner.classList.remove('hidden');
         const p = document.createElement('p');
         p.className = 'font-semibold';
-        p.textContent = 'Tabela nutricional não concluída — nenhuma execução válida da Feature 005 disponível.';
+        p.textContent = 'Ainda não há uma declaração nutricional disponível para este produto.';
         const sub = document.createElement('p');
         sub.className = 'mt-1 text-rn-muted';
-        sub.textContent = 'As células permanecem como "—" sem valores fictícios ou cálculos no cliente.';
+        sub.textContent = 'Os campos permanecem vazios até existir uma execução válida. Nenhum valor é inventado ou calculado nesta tela.';
         readinessBanner.replaceChildren(p, sub);
     }
 

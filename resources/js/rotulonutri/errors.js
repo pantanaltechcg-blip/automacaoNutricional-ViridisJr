@@ -21,16 +21,14 @@ export function normalizeApiError({ status = 0, body = null, networkError = fals
         const fields = [];
         for (const [field, messages] of Object.entries(body.errors)) {
             if (Array.isArray(messages) && messages.length > 0) {
-                fields.push({ field, message: String(messages[0]) });
+                fields.push({ field, message: presentUserMessage(messages[0]) });
             } else if (typeof messages === 'string') {
-                fields.push({ field, message: messages });
+                fields.push({ field, message: presentUserMessage(messages) });
             }
         }
         return {
             kind: 'validation',
-            message: typeof body.message === 'string' && body.message !== ''
-                ? body.message
-                : 'Verifique os campos destacados e tente novamente.',
+            message: 'Verifique os campos destacados e tente novamente.',
             retryable: false,
             fields,
         };
@@ -45,9 +43,13 @@ export function normalizeApiError({ status = 0, body = null, networkError = fals
         };
     }
 
-    const fallbackMsg = body && typeof body.message === 'string' && body.message !== ''
-        ? body.message
-        : `Falha na requisição (código ${status}).`;
+    const fallbackMsg = status === 404
+        ? 'O registro solicitado não foi encontrado.'
+        : status === 403
+            ? 'Você não tem permissão para realizar esta ação.'
+            : status === 429
+                ? 'Muitas tentativas. Aguarde um momento e tente novamente.'
+                : 'Não foi possível concluir a solicitação. Confira os dados e tente novamente.';
 
     return {
         kind: 'client',
@@ -55,4 +57,11 @@ export function normalizeApiError({ status = 0, body = null, networkError = fals
         retryable: false,
         fields: [],
     };
+}
+
+export function presentUserMessage(message) {
+    return String(message)
+        .replace(/Etapa bloqueada:\s*Features?\s*#?\s*\d+/gi, 'Etapa bloqueada')
+        .replace(/Depende\s+(?:da|do)\s+Features?\s*#?\s*\d+/gi, 'Depende da etapa anterior')
+        .replace(/\bFeatures?(?:\s*#?\s*\d+(?:\s*[–-]\s*\d+)?)?\b/gi, 'etapa');
 }

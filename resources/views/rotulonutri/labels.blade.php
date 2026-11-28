@@ -48,12 +48,15 @@
                             <ul class="mt-2 flex flex-col gap-2">
                                 @foreach ($calculation->causes as $cause)
                                     <li class="rounded-lg bg-rn-surface-soft px-3 py-2 text-sm text-rn-ink">
-                                        <p class="font-medium">{{ $cause->code }} <span class="font-normal text-rn-muted">({{ $cause->category }} · {{ $cause->scope }})</span></p>
+                                        @php
+                                            $replaceFeatureName = static fn (?string $value): string => preg_replace('/\bfeatures?(?:\s*#?\s*\d+(?:\s*[–-]\s*\d+)?)?\b/iu', 'etapa', $value ?? '') ?? '';
+                                        @endphp
+                                        <p class="font-medium">{{ $replaceFeatureName($cause->code) }} <span class="font-normal text-rn-muted">({{ $replaceFeatureName($cause->category) }} · {{ $replaceFeatureName($cause->scope) }})</span></p>
                                         @if ($cause->detail !== null)
-                                            <p class="mt-1 text-xs text-rn-muted">{{ $cause->detail }}</p>
+                                            <p class="mt-1 text-xs text-rn-muted">{{ $replaceFeatureName($cause->detail) }}</p>
                                         @endif
                                         @if ($cause->source_reference !== null)
-                                            <p class="mt-1 text-xs text-rn-muted">Referência: {{ $cause->source_reference }}</p>
+                                            <p class="mt-1 text-xs text-rn-muted">Referência: {{ $replaceFeatureName($cause->source_reference) }}</p>
                                         @endif
                                     </li>
                                 @endforeach

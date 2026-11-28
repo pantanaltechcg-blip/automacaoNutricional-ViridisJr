@@ -10,6 +10,7 @@ Este é um contrato de navegação web server-rendered; não adiciona nem altera
 - **Leitura**: execuções declaradas existentes da Feature 005, ordenadas mais recentes primeiro e paginadas; causas relacionadas são exibidas integralmente.
 - **Resposta**: tela HTML com estado vazio quando não houver registros; caso contrário, linhas identificáveis por execução, com origem, data, prontidão, causas e link para montagem daquela execução.
 - **Efeitos colaterais**: nenhum. Não cria execução, recalcula ou altera resultados/snapshots.
+- **Idioma e apresentação**: textos visíveis, mensagens de validação e avisos devem estar em português do Brasil; a interface não exibe nomes ou números internos de Features, mas preserva as causas legíveis de bloqueio e indisponibilidade.
 
 ## Montagem existente
 

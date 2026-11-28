@@ -65,7 +65,7 @@ export function buildRecipePayload(draft) {
 }
 
 /**
- * Monta payload para POST /api/manual-foods (Feature 006).
+ * Monta os dados para cadastro manual de alimento.
  * Não envia category, não preenche obrigatórios silenciosamente e omite nutrientes sem estado.
  *
  * @param {{

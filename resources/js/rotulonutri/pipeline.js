@@ -2,8 +2,8 @@ import { normalizeDecimalInput, isPositiveDecimal } from './decimal.js';
 import { resolveRegulatoryReferences } from './regulatory-references.js';
 
 /**
- * Executa a cadeia: Receita -> Feature 003 -> (Feature 004 -> Feature 005 se disponíveis).
- * Nunca inventa identificadores regulatórios nem converte resultados da 003 para a tabela.
+ * Executa as etapas disponíveis do fluxo nutricional e de declaração.
+ * Nunca inventa identificadores regulatórios nem converte resultados anteriores para a tabela.
  *
  * @param {{
  *   draft: { recipeId?: number|null, productType?: 'SOLID'|'LIQUID', portionValue?: string, householdMeasure?: string },
@@ -39,8 +39,8 @@ export async function runNutritionPipeline({ draft, payload, requestJson, resolv
 
     if (!calc003Res.ok) {
         stages.push({ stage: 'CALC_003', state: 'FAILED', cause: calc003Res.error.message });
-        stages.push({ stage: 'SERVING_004', state: 'SKIPPED', cause: 'Depende da Feature 003.' });
-        stages.push({ stage: 'DECLARED_005', state: 'SKIPPED', cause: 'Depende da Feature 004.' });
+        stages.push({ stage: 'SERVING_004', state: 'SKIPPED', cause: 'Depende do cálculo nutricional base.' });
+        stages.push({ stage: 'DECLARED_005', state: 'SKIPPED', cause: 'Depende do cálculo por porção.' });
         return {
             recipeSaved: true,
             recipeId,
@@ -54,9 +54,9 @@ export async function runNutritionPipeline({ draft, payload, requestJson, resolv
     // Etapa 004 — somente prossegue com referências regulatórias efetivamente disponibilizadas
     const refs = await resolveRefs();
     if (!refs || !refs.available) {
-        const cause = refs?.cause || 'Etapa bloqueada: Feature 004 — referências regulatórias não disponibilizadas pelo sistema.';
+        const cause = refs?.cause || 'Cálculo por porção bloqueado: referências regulatórias não estão disponíveis.';
         stages.push({ stage: 'SERVING_004', state: 'BLOCKED', cause });
-        stages.push({ stage: 'DECLARED_005', state: 'BLOCKED', cause: 'Etapa bloqueada: Feature 005 — depende da execução da Feature 004.' });
+        stages.push({ stage: 'DECLARED_005', state: 'BLOCKED', cause: 'Declaração nutricional bloqueada: depende do cálculo por porção.' });
         return {
             recipeSaved: true,
             recipeId,
@@ -66,8 +66,8 @@ export async function runNutritionPipeline({ draft, payload, requestJson, resolv
 
     const portionValue = normalizeDecimalInput(draft?.portionValue);
     if (!portionValue || !isPositiveDecimal(portionValue)) {
-        stages.push({ stage: 'SERVING_004', state: 'BLOCKED', cause: 'Informe uma porção positiva para executar a Feature 004.' });
-        stages.push({ stage: 'DECLARED_005', state: 'BLOCKED', cause: 'Etapa bloqueada: Feature 005 — depende da execução da Feature 004.' });
+        stages.push({ stage: 'SERVING_004', state: 'BLOCKED', cause: 'Informe um tamanho de porção maior que zero para continuar.' });
+        stages.push({ stage: 'DECLARED_005', state: 'BLOCKED', cause: 'Declaração nutricional bloqueada: depende do cálculo por porção.' });
         return {
             recipeSaved: true,
             recipeId,
@@ -93,7 +93,7 @@ export async function runNutritionPipeline({ draft, payload, requestJson, resolv
 
     if (!calc004Res.ok) {
         stages.push({ stage: 'SERVING_004', state: 'FAILED', cause: calc004Res.error.message });
-        stages.push({ stage: 'DECLARED_005', state: 'SKIPPED', cause: 'Depende da Feature 004.' });
+        stages.push({ stage: 'DECLARED_005', state: 'SKIPPED', cause: 'Depende do cálculo por porção.' });
         return {
             recipeSaved: true,
             recipeId,

@@ -29,7 +29,12 @@
 
 4. Verifique que nenhuma consulta à listagem cria ou modifica execuções. Causas de bloqueio continuam visíveis; nenhum valor ausente é convertido em zero e nenhum status parcial é apresentado como resultado completo.
 
-5. Rode a suíte completa e as verificações de estilo/patch antes de encerrar a implementação:
+5. Confira o idioma e os avisos na interface:
+   - campos obrigatórios e valores inválidos devem apresentar mensagens em português do Brasil;
+   - telas de receita, cálculo, tabela e rótulos não devem exibir nomes ou números internos de Features;
+   - nomes de etapas devem ser compreensíveis e os avisos devem manter a causa real de bloqueios e indisponibilidades.
+
+6. Rode a suíte completa e as verificações de estilo/patch antes de encerrar a implementação:
 
    ```powershell
    php artisan test

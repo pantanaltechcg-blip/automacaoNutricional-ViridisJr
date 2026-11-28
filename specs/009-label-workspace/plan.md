@@ -6,7 +6,7 @@
 
 ## Summary
 
-Disponibilizar uma tela interna de consulta, somente leitura, das execuções de declaração nutricional já persistidas pela Feature 005. A listagem apresentará identificação histórica, prontidão e todas as causas armazenadas, com navegação para a montagem já existente. A navegação principal removerá “Configurações” e passará a oferecer “Rótulos”. Não serão criadas execuções nem alterados cálculos, snapshots, referências ou bloqueios regulatórios.
+Disponibilizar uma tela interna de consulta, somente leitura, das execuções de declaração nutricional já persistidas. A listagem apresentará identificação histórica, prontidão e todas as causas armazenadas, com navegação para a montagem já existente. A navegação principal removerá “Configurações” e passará a oferecer “Rótulos”. Todas as instruções, validações e avisos visíveis serão apresentados em português do Brasil, sem expor identificadores internos de Features. Não serão criadas execuções nem alterados cálculos, snapshots, referências ou bloqueios regulatórios.
 
 ## Technical Context
 
@@ -37,6 +37,7 @@ Disponibilizar uma tela interna de consulta, somente leitura, das execuções de
 4. **Consulta escalável**: ordenação determinística mais recente primeiro (`created_at`, depois `id`) e paginação padrão do Laravel, 25 itens por página.
 5. **Navegação**: adicionar a rota nomeada `labels.index` em `/rotulos`; preservar a rota existente `labels.assembly` e só oferecer o link de montagem para um registro real.
 6. **Acesso**: não há autenticação no escopo. Restrição a uso interno é requisito operacional de implantação, não um mecanismo de segurança implementado nesta feature.
+7. **Idioma da interface**: configurar português do Brasil como idioma e fallback da aplicação e fornecer mensagens Laravel de validação e nomes de atributos em português; textos dinâmicos não devem expor nomes ou números internos de Features.
 
 ## Architecture and Flow
 
@@ -62,6 +63,9 @@ resources/views/rotulonutri/labels.blade.php         # lista, causas e estado va
 resources/views/layouts/rotulonutri.blade.php        # link Rótulos ativo; remover Configurações
 tests/Feature/Frontend/LabelIndexScreenTest.php      # cobertura de leitura e navegação
 tests/Feature/Frontend/ShellTest.php                 # alinhar expectativa do menu compartilhado
+config/app.php; lang/pt_BR/validation.php            # idioma e validações em português
+resources/js/rotulonutri/                          # mensagens e nomes de etapas sem IDs internos
+resources/views/rotulonutri/                       # avisos sem referências a Features
 ```
 
 Não estão previstos Model, migration, API, alteração de schema, mudança funcional nas Features 001–008 ou novo asset/dependência. O ajuste em `ShellTest.php` atualiza somente a expectativa do menu compartilhado. O serviço previsto limita-se à consulta e paginação desta tela.
@@ -82,6 +86,7 @@ Não estão previstos Model, migration, API, alteração de schema, mudança fun
 - Verificar ordenação determinística, paginação e link de montagem com o ID correto; ID não existente deve continuar indisponível/404 na rota existente.
 - Verificar que a tela não depende do nome atual da Recipe e não altera execuções nem snapshots.
 - Verificar navegação: “Rótulos” aponta para a listagem e “Configurações” não aparece.
+- Verificar em telas principais que nenhum texto visível contém nomes ou números internos de Features; cobrir mensagens de campo obrigatório e valor inválido em português do Brasil.
 - Executar testes de regressão do fluxo de montagem e demais telas Frontend, seguido da suíte completa, Pint e `git diff --check`.
 - Usar apenas fixtures isoladas em testes; nenhum dado de referência real ou valor regulatório deve ser promovido.
 

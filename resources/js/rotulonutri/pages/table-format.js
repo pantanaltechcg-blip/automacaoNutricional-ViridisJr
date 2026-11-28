@@ -1,5 +1,7 @@
+import { presentUserMessage } from '../errors.js';
+
 /**
- * Formata célula declarada da Feature 005 sem arredondamento nem conversão.
+ * Formata um valor declarado sem arredondamento nem conversão.
  * null ou ausência permanece "—".
  *
  * @param {{ declared_value?: string|null, unit?: string|null, qualitative_states?: string[] }|null|undefined} entry
@@ -12,23 +14,21 @@ export function formatDeclaredCell(entry) {
     const unit = entry.unit ? ` ${entry.unit}` : '';
     return { text: `${entry.declared_value}${unit}`, isUnavailable: false };
 }
-
 /**
- * Extrai is_label_ready e label_readiness_causes exatamente como retornados pela Feature 005.
+ * Extrai o estado de prontidão e suas causas exatamente como retornados pelo servidor.
  * @param {any} declared
  * @returns {{ ready: boolean, causes: string[] }}
  */
 export function extractLabelReadiness(declared) {
     if (!declared || typeof declared !== 'object') {
-        return { ready: false, causes: ['Execução da Feature 005 não disponível.'] };
+        return { ready: false, causes: ['Declaração nutricional não disponível.'] };
     }
     const ready = Boolean(declared.is_label_ready);
     const causes = Array.isArray(declared.label_readiness_causes)
-        ? declared.label_readiness_causes.map((c) => String(c?.detail || c?.code || 'Bloqueio regulatório'))
+        ? declared.label_readiness_causes.map((c) => presentUserMessage(c?.detail || c?.code || 'Bloqueio regulatório'))
         : [];
     return { ready, causes };
 }
-
 const CODE_TO_ROW = {
     'MAP-001': 'energy',
     'MAP-002': 'carbohydrates',

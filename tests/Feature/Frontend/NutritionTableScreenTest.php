@@ -48,5 +48,9 @@ class NutritionTableScreenTest extends TestCase
         $response->assertSee('Vertical (padrão)');
         $response->assertSee('Aplicar ao rótulo');
         $response->assertSee('Voltar à receita');
+        $response->assertSee('A montagem fica disponível quando houver uma declaração nutricional válida para este produto.');
+        $response->assertDontSee('Feature 003');
+        $response->assertDontSee('Feature 004');
+        $response->assertDontSee('Feature 005');
     }
 }

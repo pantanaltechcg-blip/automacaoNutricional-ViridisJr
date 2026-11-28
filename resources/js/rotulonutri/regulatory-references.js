@@ -9,6 +9,6 @@
 export async function resolveRegulatoryReferences() {
     return {
         available: false,
-        cause: 'Etapa bloqueada: Feature 004 — referências regulatórias (autorização de porção e perfil regulatório) não disponibilizadas pelo sistema.',
+        cause: 'Cálculo por porção bloqueado: as referências regulatórias necessárias não estão disponíveis.',
     };
 }

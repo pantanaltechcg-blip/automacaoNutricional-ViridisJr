@@ -27,5 +27,17 @@ class ShellTest extends TestCase
         $response->assertSee('Tabela nutricional');
         $response->assertSee('Rótulo em PDF');
         $response->assertSee('aria-disabled="true"', false);
+        $response->assertDontSee('Feature 003');
+        $response->assertDontSee('Feature 004');
+        $response->assertDontSee('Feature 005');
+    }
+
+    public function test_validation_messages_are_in_brazilian_portuguese(): void
+    {
+        $this->assertSame('pt_BR', config('app.locale'));
+
+        $this->postJson('/api/recipes', [])
+            ->assertUnprocessable()
+            ->assertJsonPath('errors.name.0', 'O campo nome da receita é obrigatório.');
     }
 }

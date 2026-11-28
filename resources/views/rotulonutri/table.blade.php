@@ -55,7 +55,7 @@
             </button>
 
             <p id="apply-label-notice" class="hidden text-xs text-rn-muted bg-rn-surface-soft border border-rn-border rounded-xl px-3 py-2">
-                A montagem do rótulo requer uma execução válida da Feature 005 e suporte de modelo no backend.
+                A montagem fica disponível quando houver uma declaração nutricional válida para este produto.
             </p>
 
             <a href="{{ route('recipes.create') }}"

@@ -2,7 +2,7 @@
 
 @section('title', 'Detalhes do Cálculo Base — RótuloNutri')
 @section('page', 'calculation')
-@section('breadcrumb', 'Receita › Cálculo Nutricional (Feature 003)')
+@section('breadcrumb', 'Receita › Cálculo Nutricional')
 @section('heading', 'Cálculo Nutricional Base')
 @section('subheading', 'Valores exatos retornados pelo servidor (sem arredondamento ou conversão)')
 
