@@ -3,7 +3,7 @@
 @section('title', 'Cadastro de Receita — RótuloNutri')
 @section('page', 'recipe')
 @section('heading', 'Cadastro de Receita')
-@section('subheading', 'Base de dados: Tabela TACO')
+@section('subheading', 'Base de dados: Tabela TACO · RDC 429/2020 e IN 75/2020')
 
 @section('stepper')
     <x-rotulonutri.stepper :current="1" />
@@ -20,7 +20,22 @@
 
     {{-- Cartão 1: Informações da receita --}}
     <section aria-labelledby="recipe-info-heading" class="bg-rn-surface border border-rn-border rounded-2xl p-6 shadow-xs">
-        <h2 id="recipe-info-heading" class="text-base font-semibold text-rn-ink mb-4">Informações da receita</h2>
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+            <h2 id="recipe-info-heading" class="text-base font-semibold text-rn-ink">Informações da receita</h2>
+            <div class="flex items-center gap-3">
+                @if (! empty($initialRecipe['recipeId']))
+                    <a href="{{ route('recipes.added-sugars', ['recipe' => $initialRecipe['recipeId']]) }}"
+                       class="text-xs font-semibold text-rn-primary hover:underline">
+                        Configurar açúcares adicionados
+                    </a>
+                @endif
+                <button type="button"
+                        id="clear-draft-btn"
+                        class="text-xs font-medium text-rn-muted hover:text-rn-ink cursor-pointer">
+                    Limpar formulário
+                </button>
+            </div>
+        </div>
 
         <div class="flex flex-col gap-5">
             <x-rotulonutri.field id="recipe-name" label="Nome da receita" errorKey="name">
@@ -55,7 +70,7 @@
                 <p data-error-for="yield_unit" class="text-xs text-rn-danger hidden"></p>
             </fieldset>
 
-            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
                 <div class="flex flex-col gap-1.5">
                     <label for="yield-value" data-yield-label class="text-xs font-medium text-rn-ink">Peso final da receita (g)</label>
                     <input id="yield-value"
@@ -67,13 +82,23 @@
                 </div>
 
                 <div class="flex flex-col gap-1.5">
+                    <label for="package-net-value" data-package-label class="text-xs font-medium text-rn-ink">Peso líquido da embalagem (g)</label>
+                    <input id="package-net-value"
+                           type="text"
+                           inputmode="decimal"
+                           placeholder="Ex.: 400 (porções/emb.)"
+                           class="w-full rounded-xl bg-rn-input border border-rn-border px-3.5 py-2.5 text-sm text-rn-ink focus:outline-none focus:border-rn-border-strong">
+                    <p data-error-for="package_net_value" class="text-xs text-rn-danger min-h-[1rem] hidden"></p>
+                </div>
+
+                <div class="flex flex-col gap-1.5">
                     <label for="portion-value" data-portion-label class="text-xs font-medium text-rn-ink">Porção (g)</label>
                     <input id="portion-value"
                            type="text"
                            inputmode="decimal"
-                           placeholder="0"
+                           placeholder="Ex.: 60"
                            class="w-full rounded-xl bg-rn-input border border-rn-border px-3.5 py-2.5 text-sm text-rn-ink focus:outline-none focus:border-rn-border-strong">
-                    <p class="text-[11px] text-rn-muted">Mantida apenas no estado local até liberação da etapa regulatória.</p>
+                    <p data-error-for="portion_value" class="text-xs text-rn-danger min-h-[1rem] hidden"></p>
                 </div>
 
                 <x-rotulonutri.field id="household-measure" label="Medida caseira" errorKey="household_measure">
@@ -83,6 +108,76 @@
                            class="w-full rounded-xl bg-rn-input border border-rn-border px-3.5 py-2.5 text-sm text-rn-ink focus:outline-none focus:border-rn-border-strong">
                 </x-rotulonutri.field>
             </div>
+
+            {{-- Parâmetros técnicos regulatórios (para equipe técnica) --}}
+            <details class="rounded-xl border border-rn-border bg-rn-surface-soft/50 px-4 py-3">
+                <summary class="cursor-pointer text-xs font-semibold text-rn-ink select-none">
+                    Parâmetros técnicos regulatórios (RDC 429/2020 e IN 75/2020)
+                </summary>
+
+                <div class="mt-4 grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div class="flex flex-col gap-1.5">
+                        <label for="reg-profile-select" class="text-xs font-medium text-rn-ink">Perfil regulatório</label>
+                        <select id="reg-profile-select"
+                                class="w-full rounded-xl bg-rn-surface border border-rn-border px-3 py-2 text-xs text-rn-ink">
+                            <option value="">Carregando perfis autorizados...</option>
+                        </select>
+                    </div>
+
+                    <div class="flex flex-col gap-1.5">
+                        <label for="tech-responsible" class="text-xs font-medium text-rn-ink">Responsável técnico pela autorização</label>
+                        <input id="tech-responsible"
+                               type="text"
+                               placeholder="Nome / CRN / CRQ"
+                               class="w-full rounded-xl bg-rn-surface border border-rn-border px-3 py-2 text-xs text-rn-ink">
+                    </div>
+
+                    <div class="flex flex-col gap-1.5">
+                        <label for="portion-ref-code" class="text-xs font-medium text-rn-ink">Código da referência de porção</label>
+                        <input id="portion-ref-code"
+                               type="text"
+                               placeholder="Ex.: IN75-ANEXO-V-GRUPO-I"
+                               class="w-full rounded-xl bg-rn-surface border border-rn-border px-3 py-2 text-xs text-rn-ink">
+                    </div>
+
+                    <div class="flex flex-col gap-1.5">
+                        <label for="portion-ref-source" class="text-xs font-medium text-rn-ink">Fonte normativa da porção</label>
+                        <input id="portion-ref-source"
+                               type="text"
+                               placeholder="Ex.: ANVISA IN 75/2020 Anexo V"
+                               class="w-full rounded-xl bg-rn-surface border border-rn-border px-3 py-2 text-xs text-rn-ink">
+                    </div>
+
+                    <div class="flex flex-col gap-1.5">
+                        <label for="household-mode" class="text-xs font-medium text-rn-ink">Regra da medida caseira</label>
+                        <select id="household-mode"
+                                class="w-full rounded-xl bg-rn-surface border border-rn-border px-3 py-2 text-xs text-rn-ink">
+                            <option value="PROVIDED">Informada (obrigatória)</option>
+                            <option value="WAIVED">Dispensada (com justificativa)</option>
+                            <option value="NOT_APPLICABLE">Não aplicável (com justificativa)</option>
+                        </select>
+                    </div>
+
+                    <div id="portion-justification-wrap" class="flex flex-col gap-1.5 hidden">
+                        <label for="portion-justification" class="text-xs font-medium text-rn-ink">Justificativa de dispensa da medida caseira</label>
+                        <input id="portion-justification"
+                               type="text"
+                               placeholder="Ex.: Embalagem individual conforme RDC 429/2020"
+                               class="w-full rounded-xl bg-rn-surface border border-rn-border px-3 py-2 text-xs text-rn-ink">
+                    </div>
+
+                    <div class="md:col-span-2 flex flex-col gap-2 border-t border-rn-border pt-3">
+                        <label class="inline-flex items-center gap-2 text-xs font-medium text-rn-ink cursor-pointer">
+                            <input id="fiber-energy-applicable" type="checkbox" class="accent-rn-primary">
+                            <span>Somar fator energético da fibra alimentar separadamente (marque apenas se os carboidratos informados forem carboidratos disponíveis, sem fibra)</span>
+                        </label>
+                        <input id="fiber-energy-justification"
+                               type="text"
+                               placeholder="Justificativa técnica quando a fibra não entra em separado na energia"
+                               class="w-full rounded-xl bg-rn-surface border border-rn-border px-3 py-2 text-xs text-rn-muted">
+                    </div>
+                </div>
+            </details>
         </div>
     </section>
 

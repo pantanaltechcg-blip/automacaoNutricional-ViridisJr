@@ -6,10 +6,18 @@ namespace App\Http\Controllers;
 
 use App\Models\Recipe;
 use App\Models\RecipeIngredient;
+use App\Services\RecipeService;
 use Illuminate\Contracts\View\View;
 
 class RecipeScreenController extends Controller
 {
+    public function index(RecipeService $recipeService): View
+    {
+        return view('rotulonutri.recipes', [
+            'recipes' => $recipeService->paginate(),
+        ]);
+    }
+
     public function create(): View
     {
         return view('rotulonutri.recipe', [
@@ -27,6 +35,7 @@ class RecipeScreenController extends Controller
                 'name' => $recipe->name,
                 'productType' => $recipe->yield_unit === 'ml' ? 'LIQUID' : 'SOLID',
                 'yieldValue' => (string) $recipe->yield_value,
+                'packageNetValue' => $recipe->package_net_value !== null ? (string) $recipe->package_net_value : '',
                 'ingredients' => $recipe->ingredients
                     ->map(static fn (RecipeIngredient $ingredient): array => [
                         'foodId' => (int) $ingredient->food_id,

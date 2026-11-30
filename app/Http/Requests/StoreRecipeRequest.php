@@ -29,6 +29,8 @@ class StoreRecipeRequest extends FormRequest
             'name' => ['required', 'string'],
             'yield_value' => ['required', 'string', 'regex:/^(?=.*[1-9])[0-9]+(?:\.[0-9]+)?$/'],
             'yield_unit' => ['required', 'string', Rule::in(['g', 'ml'])],
+            'package_net_value' => ['nullable', 'string', 'regex:/^(?=.*[1-9])[0-9]+(?:\.[0-9]+)?$/', 'required_with:package_net_unit'],
+            'package_net_unit' => ['nullable', 'string', Rule::in(['g', 'ml']), 'required_with:package_net_value'],
             'ingredients' => ['required', 'array', 'min:1'],
             'ingredients.*.food_id' => ['required', 'integer', Rule::exists('foods', 'id'), $this->inactiveManualFoodRule()],
             'ingredients.*.quantity' => ['required', 'string', 'regex:/^(?=.*[1-9])[0-9]+(?:\.[0-9]+)?$/'],

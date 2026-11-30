@@ -12,13 +12,13 @@
 <body data-page="@yield('page')" class="min-h-screen bg-rn-bg text-rn-ink font-sans antialiased">
 <div class="min-h-screen flex flex-col lg:flex-row">
     <aside aria-label="Navegação principal" class="w-full lg:w-60 shrink-0 bg-rn-sidebar text-white flex flex-col px-4 py-6">
-        <a href="{{ route('recipes.create') }}" class="px-3 mb-8 text-xl font-semibold tracking-tight inline-block">
+        <a href="{{ route('recipes.index') }}" class="px-3 mb-8 text-xl font-semibold tracking-tight inline-block">
             <span>Rótulo</span><span class="text-rn-brand-accent">Nutri</span>
         </a>
 
         <nav class="flex flex-col gap-1.5 text-sm font-medium">
-            <a href="{{ route('recipes.create') }}"
-               class="px-3.5 py-2.5 rounded-lg transition-colors {{ request()->routeIs('recipes.*', 'ingredients.*') ? 'bg-rn-sidebar-active text-white' : 'text-white/80 hover:bg-white/10' }}">
+            <a href="{{ route('recipes.index') }}"
+               class="px-3.5 py-2.5 rounded-lg transition-colors {{ request()->routeIs('recipes.*', 'ingredients.*', 'calculations.*') ? 'bg-rn-sidebar-active text-white' : 'text-white/80 hover:bg-white/10' }}">
                 Receitas
             </a>
 
@@ -27,6 +27,13 @@
                 Rótulos
             </a>
         </nav>
+
+        <div class="mt-auto pt-6 border-t border-white/10">
+            <a href="{{ route('recipes.create') }}"
+               class="block w-full text-center rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-semibold px-3 py-2.5 transition-colors">
+                + Nova receita
+            </a>
+        </div>
     </aside>
 
     <main class="flex-1 min-w-0 px-6 py-7 lg:px-10 lg:py-8">

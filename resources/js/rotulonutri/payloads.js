@@ -8,6 +8,7 @@ import { isPositiveDecimal, normalizeDecimalInput } from './decimal.js';
  *   name?: string,
  *   productType?: 'SOLID'|'LIQUID',
  *   yieldValue?: string,
+ *   packageNetValue?: string,
  *   ingredients?: Array<{ foodId: number, quantity: string }>,
  * }} draft
  * @returns {{ ok: true, payload: object } | { ok: false, errors: Array<{ field: string, message: string }> }}
@@ -24,6 +25,17 @@ export function buildRecipePayload(draft) {
 
     if (!yieldValue || !isPositiveDecimal(yieldValue)) {
         errors.push({ field: 'yield_value', message: 'Informe um rendimento positivo maior que zero.' });
+    }
+
+    const rawPackage = String(draft?.packageNetValue ?? '').trim();
+    let packageNetValue = null;
+    if (rawPackage !== '') {
+        const normalizedPkg = normalizeDecimalInput(rawPackage);
+        if (!normalizedPkg || !isPositiveDecimal(normalizedPkg)) {
+            errors.push({ field: 'package_net_value', message: 'Informe um conteúdo líquido da embalagem maior que zero.' });
+        } else {
+            packageNetValue = normalizedPkg;
+        }
     }
 
     const list = Array.isArray(draft?.ingredients) ? draft.ingredients : [];
@@ -53,14 +65,21 @@ export function buildRecipePayload(draft) {
         return { ok: false, errors };
     }
 
+    const payload = {
+        name,
+        yield_value: yieldValue,
+        yield_unit: yieldUnit,
+        ingredients,
+    };
+
+    if (packageNetValue !== null) {
+        payload.package_net_value = packageNetValue;
+        payload.package_net_unit = yieldUnit;
+    }
+
     return {
         ok: true,
-        payload: {
-            name,
-            yield_value: yieldValue,
-            yield_unit: yieldUnit,
-            ingredients,
-        },
+        payload,
     };
 }
 
