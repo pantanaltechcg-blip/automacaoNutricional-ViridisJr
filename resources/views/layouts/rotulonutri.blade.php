@@ -3,6 +3,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>@yield('title', 'RótuloNutri')</title>
     @fonts
     @if (file_exists(public_path('build/manifest.json')) || file_exists(public_path('hot')))
@@ -26,13 +27,36 @@
                class="px-3.5 py-2.5 rounded-lg transition-colors {{ request()->routeIs('labels.*') ? 'bg-rn-sidebar-active text-white' : 'text-white/80 hover:bg-white/10' }}">
                 Rótulos
             </a>
+
+            @if (auth()->user()?->isAdmin())
+                <a href="{{ route('admin.dashboard') }}"
+                   class="px-3.5 py-2.5 rounded-lg transition-colors {{ request()->routeIs('admin.*') ? 'bg-rn-sidebar-active text-white' : 'text-white/80 hover:bg-white/10' }}">
+                    Administração
+                </a>
+            @endif
         </nav>
 
-        <div class="mt-auto pt-6 border-t border-white/10">
+        <div class="mt-auto pt-6 border-t border-white/10 flex flex-col gap-3">
             <a href="{{ route('recipes.create') }}"
                class="block w-full text-center rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-semibold px-3 py-2.5 transition-colors">
                 + Nova receita
             </a>
+
+            @auth
+                <div class="pt-3 border-t border-white/10 flex flex-col gap-2">
+                    <div class="px-1">
+                        <p class="text-xs font-medium text-white truncate">{{ auth()->user()->name }}</p>
+                        <p class="text-[11px] text-white/60 truncate">{{ auth()->user()->isAdmin() ? 'Administrador' : 'Membro' }} · {{ auth()->user()->email }}</p>
+                    </div>
+                    <form method="POST" action="{{ route('logout') }}">
+                        @csrf
+                        <button type="submit"
+                                class="w-full text-left px-3 py-1.5 rounded-lg text-xs text-white/80 hover:bg-white/10 hover:text-white transition-colors cursor-pointer">
+                            Sair da conta
+                        </button>
+                    </form>
+                </div>
+            @endauth
         </div>
     </aside>
 

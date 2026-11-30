@@ -26,8 +26,24 @@ export async function requestJson(url, { method = 'GET', body = undefined, signa
     }, timeoutMs);
 
     try {
-        const headers = { Accept: 'application/json' };
-        const init = { method, headers, signal: controller.signal };
+        const headers = {
+            Accept: 'application/json',
+            'X-Requested-With': 'XMLHttpRequest',
+        };
+        const upperMethod = String(method || 'GET').toUpperCase();
+        if (upperMethod !== 'GET' && upperMethod !== 'HEAD' && typeof document !== 'undefined') {
+            const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content');
+            if (csrfToken) {
+                headers['X-CSRF-TOKEN'] = csrfToken;
+            }
+        }
+
+        const init = {
+            method: upperMethod,
+            headers,
+            credentials: 'same-origin',
+            signal: controller.signal,
+        };
 
         if (body !== undefined) {
             headers['Content-Type'] = 'application/json';
@@ -35,6 +51,9 @@ export async function requestJson(url, { method = 'GET', body = undefined, signa
         }
 
         const res = await fetch(url, init);
+        if (res.status === 401 && typeof window !== 'undefined' && window.location && window.location.pathname !== '/login') {
+            window.location.assign('/login');
+        }
         let parsed = null;
         try {
             parsed = await res.json();
