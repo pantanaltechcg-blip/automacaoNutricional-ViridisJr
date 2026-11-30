@@ -50,6 +50,19 @@ class FoodSearchTest extends TestCase
             ->assertJsonPath('data.0.name', 'Maçã, crua, teste de acentuação');
     }
 
+    public function test_search_ignores_commas_in_taco_names_and_prioritizes_direct_matches(): void
+    {
+        $direct = $this->createFood('Leite, condensado', 'Leite e derivados', 'TACO-LC');
+        $other = $this->createFood('Doce de leite, condensado, com chocolate', 'Doces', 'TACO-DLC');
+
+        $response = $this->getJson('/api/foods?q=leite%20condensado')->assertSuccessful();
+        $ids = array_column($response->json('data'), 'id');
+
+        $this->assertContains($direct->id, $ids);
+        $this->assertContains($other->id, $ids);
+        $this->assertSame($direct->id, $ids[0]);
+    }
+
     public function test_search_without_matches_returns_an_empty_list(): void
     {
         $this->getJson('/api/foods?q=termo-inexistente-para-taco')
