@@ -8,6 +8,22 @@ const QUALITATIVE_STATE_LABELS = {
     REEVALUATION: 'Em reavaliação',
 };
 
+function formatRatioWithDecimal(ratio) {
+    if (!ratio || ratio.numerator === null || ratio.denominator === null) {
+        return { decimal: '—', fraction: null };
+    }
+    const num = Number(ratio.numerator);
+    const den = Number(ratio.denominator);
+    if (!Number.isFinite(num) || !Number.isFinite(den) || den === 0) {
+        return { decimal: `${ratio.numerator}/${ratio.denominator}`, fraction: null };
+    }
+    const dec = (num / den).toLocaleString('pt-BR', { maximumFractionDigits: 4 });
+    return {
+        decimal: dec,
+        fraction: `${ratio.numerator}/${ratio.denominator}`,
+    };
+}
+
 export async function init() {
     const root = document.getElementById('calculation-app');
     if (!root) {
@@ -47,10 +63,27 @@ export async function init() {
             unitTd.className = 'py-2 pr-3 text-rn-muted';
             unitTd.textContent = item.nutrient?.unit ?? '—';
 
+            const refTd = document.createElement('td');
+            refTd.className = 'py-2 pr-3 tabular-nums text-rn-ink';
+            const refFmt = formatRatioWithDecimal(item.reference?.value);
+            refTd.textContent = refFmt.decimal;
+            if (refFmt.fraction) {
+                const sub = document.createElement('span');
+                sub.className = 'ml-1.5 text-[10px] text-rn-muted';
+                sub.textContent = `(${refFmt.fraction})`;
+                refTd.appendChild(sub);
+            }
+
             const valTd = document.createElement('td');
             valTd.className = 'py-2 pr-3 tabular-nums text-rn-ink';
-            const ratio = item.total?.value;
-            valTd.textContent = ratio ? `${ratio.numerator}/${ratio.denominator}` : '—';
+            const totFmt = formatRatioWithDecimal(item.total?.value);
+            valTd.textContent = totFmt.decimal;
+            if (totFmt.fraction) {
+                const sub = document.createElement('span');
+                sub.className = 'ml-1.5 text-[10px] text-rn-muted';
+                sub.textContent = `(${totFmt.fraction})`;
+                valTd.appendChild(sub);
+            }
 
             const compTd = document.createElement('td');
             compTd.className = 'py-2 pr-3';
@@ -65,7 +98,7 @@ export async function init() {
             const list = missing ? [...states, missing] : states;
             statesTd.textContent = list.length > 0 ? list.join(', ') : '—';
 
-            tr.append(nameTd, unitTd, valTd, compTd, statesTd);
+            tr.append(nameTd, unitTd, refTd, valTd, compTd, statesTd);
             bodyEl.appendChild(tr);
         });
     }

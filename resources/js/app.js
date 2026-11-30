@@ -7,6 +7,8 @@ const pages = {
     ingredient: () => import('./rotulonutri/pages/ingredient.js'),
     'ingredient-edit': () => import('./rotulonutri/pages/ingredient-edit.js'),
     calculation: () => import('./rotulonutri/pages/calculation.js'),
+    'added-sugars': () => import('./rotulonutri/pages/added-sugars.js'),
+    'regulatory-pending': () => import('./rotulonutri/pages/regulatory-pending.js'),
 };
 
 if (page && pages[page]) {
