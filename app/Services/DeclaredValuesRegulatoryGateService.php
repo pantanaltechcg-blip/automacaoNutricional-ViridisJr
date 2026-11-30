@@ -496,11 +496,23 @@ class DeclaredValuesRegulatoryGateService
             return false;
         }
 
-        return $this->servingGates->hasEvidence(
+        $baseMapValid = $this->servingGates->hasEvidence(
             $result,
             'map_evidence_',
             "profile:{$source->regulatory_profile_code}@{$source->regulatory_profile_version}/map:{$result->map_code}/nutrient:{$result->nutrient_id}",
         );
+
+        if ($result->value_source_type === 'REGULATORY_NUTRIENT_RESOLUTION') {
+            return $baseMapValid
+                && (bool) $source->nutrient_resolution_is_regulatory_eligible
+                && $result->is_complete
+                && $result->value_numerator !== null
+                && $result->value_denominator !== null
+                && $result->source_reference_numerator !== null
+                && $result->source_reference_denominator !== null;
+        }
+
+        return $baseMapValid;
     }
 
     public function sourceConversionAuthorized(

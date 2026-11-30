@@ -207,6 +207,7 @@ class DeclaredNutritionCalculationService
         foreach ($source->regulatoryResults as $result) {
             $isFormulationBacked = $result->map_code === 'MAP-004'
                 && $result->value_source_type === 'ADDED_SUGARS_FORMULATION';
+            $isResolutionBacked = $result->value_source_type === 'REGULATORY_NUTRIENT_RESOLUTION';
 
             /** @var ServingDailyValueNutrient|null $svNutrient */
             $svNutrient = $result->serving_daily_value_nutrient_id !== null
@@ -214,17 +215,19 @@ class DeclaredNutritionCalculationService
                 : null;
             $calcNutrient = $svNutrient?->sourceNutrient;
 
-            $states = $isFormulationBacked ? [] : $this->orderedQualitativeStates($svNutrient);
-            $sourceHasMissingRelation = $isFormulationBacked
+            $states = ($isFormulationBacked || $isResolutionBacked) ? [] : $this->orderedQualitativeStates($svNutrient);
+            $sourceHasMissingRelation = ($isFormulationBacked || $isResolutionBacked)
                 ? false
                 : (bool) ($svNutrient?->has_missing_relation ?? $calcNutrient?->has_missing_relation ?? false);
             $sourceIsComplete = $isFormulationBacked
                 ? ((bool) $source->added_sugars_is_regulatory_eligible && (bool) $result->is_complete)
-                : ($svNutrient !== null
-                    && $calcNutrient !== null
-                    && (bool) $svNutrient->is_complete
-                    && (bool) $calcNutrient->is_complete
-                    && ! $sourceHasMissingRelation);
+                : ($isResolutionBacked
+                    ? ((bool) $source->nutrient_resolution_is_regulatory_eligible && (bool) $result->is_complete)
+                    : ($svNutrient !== null
+                        && $calcNutrient !== null
+                        && (bool) $svNutrient->is_complete
+                        && (bool) $calcNutrient->is_complete
+                        && ! $sourceHasMissingRelation));
 
             $mapAuthorized = $this->gates->sourceMappingAuthorized($source, $result);
             $conversionAuthorized = $this->gates->sourceConversionAuthorized($source, $result);
@@ -240,6 +243,19 @@ class DeclaredNutritionCalculationService
                     $result->value_denominator !== null ? $this->nullableString($result->value_denominator) : null,
                 );
                 $svNutrientMissing = ! ((bool) $source->added_sugars_is_regulatory_eligible && $ref100SourceRatio !== null);
+            } elseif ($isResolutionBacked) {
+                [$ref100SourceRatio, $ref100RegRatio] = $this->resolveReference100Ratios(
+                    $result->source_reference_numerator !== null ? $this->nullableString($result->source_reference_numerator) : null,
+                    $result->source_reference_denominator !== null ? $this->nullableString($result->source_reference_denominator) : null,
+                    $result,
+                    $mapAuthorized,
+                    $conversionAuthorized,
+                );
+                $portionSourceRatio = $this->canonicalRatio(
+                    $result->value_numerator !== null ? $this->nullableString($result->value_numerator) : null,
+                    $result->value_denominator !== null ? $this->nullableString($result->value_denominator) : null,
+                );
+                $svNutrientMissing = ! ((bool) $source->nutrient_resolution_is_regulatory_eligible && $ref100SourceRatio !== null);
             } else {
                 [$ref100SourceRatio, $ref100RegRatio] = $this->resolveReference100Ratios(
                     $calcNutrient?->reference_numerator !== null ? $this->nullableString($calcNutrient->reference_numerator) : null,
