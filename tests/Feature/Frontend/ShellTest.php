@@ -8,9 +8,9 @@ use Tests\TestCase;
 
 class ShellTest extends TestCase
 {
-    public function test_welcome_route_remains_available(): void
+    public function test_welcome_route_redirects_authenticated_user_to_recipes(): void
     {
-        $this->get('/')->assertStatus(200);
+        $this->get('/')->assertRedirect(route('recipes.index'));
     }
 
     public function test_recipe_screen_renders_prototype_shell_with_labels_navigation_and_disabled_later_steps(): void
