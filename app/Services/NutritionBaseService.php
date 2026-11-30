@@ -28,10 +28,29 @@ class NutritionBaseService
      */
     public function search(string $query): array
     {
-        return Food::query()
+        $normalizedQuery = trim((string) preg_replace('/[\s,;]+/u', ' ', $query));
+        $tokens = $normalizedQuery === ''
+            ? []
+            : array_values(array_filter(explode(' ', $normalizedQuery), static fn (string $t): bool => $t !== ''));
+
+        $builder = Food::query()
             ->with('foodNutrients.nutrient')
-            ->whereDoesntHave('manualRegistration', fn ($registrationQuery) => $registrationQuery->where('is_active', false))
-            ->whereRaw('unaccent(name) ILIKE unaccent(?)', ["%{$query}%"])
+            ->whereDoesntHave('manualRegistration', fn ($registrationQuery) => $registrationQuery->where('is_active', false));
+
+        if ($tokens !== []) {
+            foreach ($tokens as $token) {
+                $builder->whereRaw("unaccent(regexp_replace(name, '[,;]+', ' ', 'g')) ILIKE unaccent(?)", ["%{$token}%"]);
+            }
+
+            $builder->orderByRaw(
+                "CASE WHEN unaccent(regexp_replace(name, '[,;\\s]+', ' ', 'g')) ILIKE unaccent(?) THEN 0 ELSE 1 END, length(name) ASC, name ASC",
+                ["{$normalizedQuery}%"],
+            );
+        } else {
+            $builder->whereRaw('unaccent(name) ILIKE unaccent(?)', ["%{$query}%"]);
+        }
+
+        return $builder
             ->get()
             ->map(function (Food $food): array {
                 $result = [

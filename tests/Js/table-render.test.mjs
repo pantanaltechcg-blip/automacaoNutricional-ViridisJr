@@ -2,12 +2,16 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { formatDeclaredCell, extractLabelReadiness } from '../../resources/js/rotulonutri/pages/table-format.js';
 
-test('formatDeclaredCell mantém valor exato sem arredondar e null vira travessão', () => {
+test('formatDeclaredCell mantém valor exato sem arredondar em formato PT-BR e suporta contrato real da API', () => {
     assert.deepEqual(formatDeclaredCell({ declared_value: '12.50', unit: 'g' }), {
-        text: '12.50 g',
+        text: '12,50 g',
         isUnavailable: false,
     });
-    assert.deepEqual(formatDeclaredCell({ declared_value: null, qualitative_states: ['TRACE'] }), {
+    assert.deepEqual(formatDeclaredCell({ declared: { display: '30', ratio: { numerator: '30', denominator: '1' } } }, 'g'), {
+        text: '30 g',
+        isUnavailable: false,
+    });
+    assert.deepEqual(formatDeclaredCell({ declared: null, qualitative_states: ['TRACE'] }, 'g'), {
         text: '—',
         isUnavailable: true,
     });

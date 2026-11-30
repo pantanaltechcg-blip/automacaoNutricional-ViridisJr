@@ -1,3 +1,4 @@
+import { requestJson } from '../api.js';
 import { loadStageReport } from '../draft.js';
 import { presentUserMessage } from '../errors.js';
 import { extractLabelReadiness, renderDeclaredTable } from './table-format.js';
@@ -22,13 +23,30 @@ export function init() {
         return;
     }
 
+    const recipeId = Number(root.dataset.recipeId || 0);
+    const servingsText = root.dataset.servingsText || '—';
+    const regulatoryPendingUrl = root.dataset.regulatoryPendingUrl || `/receitas/${encodeURIComponent(recipeId)}/pendencias-regulatorias`;
     const stagesList = document.getElementById('stages-status-list');
     const readinessBanner = document.getElementById('table-readiness-banner');
     const tableEl = document.querySelector('[data-nutrition-table]');
     const applyNotice = document.getElementById('apply-label-notice');
     const applyBtn = document.getElementById('apply-to-label-btn');
+    const layoutSelect = document.getElementById('client-layout-model');
+    const fontSizeSelect = document.getElementById('client-font-size');
 
-    const report = loadStageReport();
+    let serverDeclared = null;
+    if (root.dataset.latestDeclared && root.dataset.latestDeclared !== 'null') {
+        try {
+            serverDeclared = JSON.parse(root.dataset.latestDeclared);
+        } catch {
+            serverDeclared = null;
+        }
+    }
+
+    const sessionReport = loadStageReport();
+    const reportMatchesRecipe = sessionReport && Number(sessionReport.recipeId) === recipeId;
+    const report = reportMatchesRecipe ? sessionReport : null;
+    const declaredCalculation = report?.declaredCalculation || serverDeclared || null;
 
     if (report && Array.isArray(report.stages) && stagesList) {
         stagesList.replaceChildren();
@@ -67,23 +85,58 @@ export function init() {
 
             stagesList.appendChild(li);
         });
+    } else if (declaredCalculation && stagesList) {
+        stagesList.replaceChildren();
+        const li = document.createElement('li');
+        li.className = 'rounded-xl border border-rn-border bg-rn-surface px-4 py-2.5 text-xs flex flex-wrap items-center justify-between gap-2';
+        const txt = document.createElement('span');
+        txt.className = 'text-rn-ink';
+        txt.textContent = `Declaração nutricional #${declaredCalculation.id} carregada do histórico persistido.`;
+        const link = document.createElement('a');
+        link.href = `/calculos/${encodeURIComponent(declaredCalculation.nutrition_calculation_id)}`;
+        link.className = 'text-rn-primary font-medium hover:underline';
+        link.textContent = `Ver detalhes do cálculo base #${declaredCalculation.nutrition_calculation_id}`;
+        li.append(txt, link);
+        stagesList.appendChild(li);
     }
 
-    if (report?.declaredCalculation) {
-        renderDeclaredTable(tableEl, report.declaredCalculation);
-        const readiness = extractLabelReadiness(report.declaredCalculation);
-        if (!readiness.ready && readinessBanner) {
+    if (declaredCalculation) {
+        renderDeclaredTable(tableEl, declaredCalculation, { servingsPerPackageText: servingsText });
+        const readiness = extractLabelReadiness(declaredCalculation);
+
+        if (readinessBanner) {
             readinessBanner.classList.remove('hidden');
-            const title = document.createElement('p');
-            title.className = 'font-semibold';
-            title.textContent = 'Resultado não apto à rotulagem.';
-            readinessBanner.replaceChildren(title);
-            readiness.causes.forEach((c) => {
-                const p = document.createElement('p');
-                p.className = 'mt-1 text-rn-muted';
-                p.textContent = c;
-                readinessBanner.appendChild(p);
-            });
+            if (readiness.ready) {
+                readinessBanner.className = 'rounded-xl border border-rn-border-strong/40 bg-rn-surface-soft px-4 py-3 text-xs text-rn-ink';
+                const title = document.createElement('p');
+                title.className = 'font-semibold text-rn-primary';
+                title.textContent = 'Declaração nutricional completa e apta à rotulagem (RDC 429/2020 + IN 75/2020).';
+                readinessBanner.replaceChildren(title);
+            } else {
+                readinessBanner.className = 'rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-xs text-rn-ink';
+                const title = document.createElement('p');
+                title.className = 'font-semibold text-amber-900';
+                title.textContent = 'Tabela calculada com pendências regulatórias — resultado ainda não apto à rotulagem definitiva:';
+                readinessBanner.replaceChildren(title);
+
+                const ul = document.createElement('ul');
+                ul.className = 'mt-1.5 list-disc pl-4 space-y-0.5 text-amber-900/90';
+                readiness.causes.forEach((c) => {
+                    const li = document.createElement('li');
+                    li.textContent = c;
+                    ul.appendChild(li);
+                });
+                readinessBanner.appendChild(ul);
+
+                const actions = document.createElement('div');
+                actions.className = 'mt-3 flex flex-wrap items-center gap-2';
+                const resolveLink = document.createElement('a');
+                resolveLink.href = regulatoryPendingUrl;
+                resolveLink.className = 'inline-flex items-center rounded-xl bg-amber-900 hover:bg-amber-950 text-white px-3.5 py-2 text-xs font-semibold transition-colors';
+                resolveLink.textContent = 'Resolver pendências regulatórias';
+                actions.appendChild(resolveLink);
+                readinessBanner.appendChild(actions);
+            }
         }
     } else if (readinessBanner) {
         readinessBanner.classList.remove('hidden');
@@ -96,9 +149,37 @@ export function init() {
         readinessBanner.replaceChildren(p, sub);
     }
 
-    if (applyBtn && applyNotice) {
-        applyBtn.addEventListener('click', () => {
-            applyNotice.classList.remove('hidden');
+    if (applyBtn) {
+        applyBtn.addEventListener('click', async () => {
+            if (!declaredCalculation?.id) {
+                if (applyNotice) {
+                    applyNotice.classList.remove('hidden');
+                }
+                return;
+            }
+
+            applyBtn.disabled = true;
+            applyBtn.textContent = 'Abrindo montagem...';
+
+            try {
+                const declaredId = declaredCalculation.id;
+                const existingRes = await requestJson(`/api/declared-nutrition-calculations/${encodeURIComponent(declaredId)}/label-configuration`);
+                if (existingRes.ok && existingRes.data?.data) {
+                    const cfg = existingRes.data.data;
+                    await requestJson(`/api/declared-nutrition-calculations/${encodeURIComponent(declaredId)}/label-configuration`, {
+                        method: 'PUT',
+                        body: {
+                            ...cfg,
+                            layout_model: layoutSelect?.value || cfg.layout_model || 'VERTICAL',
+                            font_size_pt: Number(fontSizeSelect?.value || cfg.font_size_pt || 10),
+                        },
+                    });
+                }
+                window.location.assign(`/rotulos/${encodeURIComponent(declaredId)}/montagem`);
+            } finally {
+                applyBtn.disabled = false;
+                applyBtn.textContent = 'Aplicar ao rótulo';
+            }
         });
     }
 }

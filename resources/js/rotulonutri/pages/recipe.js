@@ -3,9 +3,8 @@ import {
     addDecimalStrings,
     decrementByOnePositive,
     incrementByOne,
-    normalizeDecimalInput,
 } from '../decimal.js';
-import { loadRecipeDraft, saveRecipeDraft, saveStageReport } from '../draft.js';
+import { createEmptyDraft, loadRecipeDraft, saveRecipeDraft, saveStageReport } from '../draft.js';
 import { buildRecipePayload } from '../payloads.js';
 import { runNutritionPipeline } from '../pipeline.js';
 
@@ -20,9 +19,11 @@ export function init() {
 
     const nameEl = document.getElementById('recipe-name');
     const yieldEl = document.getElementById('yield-value');
+    const packageNetEl = document.getElementById('package-net-value');
     const portionEl = document.getElementById('portion-value');
     const householdEl = document.getElementById('household-measure');
     const yieldLabelEl = document.querySelector('[data-yield-label]');
+    const packageLabelEl = document.querySelector('[data-package-label]');
     const portionLabelEl = document.querySelector('[data-portion-label]');
     const typeRadios = document.querySelectorAll('input[name="product_type"]');
     const searchEl = document.getElementById('ingredient-search');
@@ -32,6 +33,18 @@ export function init() {
     const totalEl = document.getElementById('ingredients-total');
     const feedbackEl = document.getElementById('recipe-feedback');
     const generateBtn = document.getElementById('generate-table-btn');
+    const clearDraftBtn = document.getElementById('clear-draft-btn');
+
+    // Campos técnicos regulatórios
+    const regProfileSelect = document.getElementById('reg-profile-select');
+    const techResponsibleEl = document.getElementById('tech-responsible');
+    const portionRefCodeEl = document.getElementById('portion-ref-code');
+    const portionRefSourceEl = document.getElementById('portion-ref-source');
+    const householdModeEl = document.getElementById('household-mode');
+    const portionJustWrap = document.getElementById('portion-justification-wrap');
+    const portionJustEl = document.getElementById('portion-justification');
+    const fiberAppEl = document.getElementById('fiber-energy-applicable');
+    const fiberJustEl = document.getElementById('fiber-energy-justification');
 
     let draft = loadRecipeDraft();
     const initialRecipeRaw = root.dataset.initialRecipe;
@@ -99,6 +112,9 @@ export function init() {
     function updateTypeLabels() {
         const isLiquid = draft.productType === 'LIQUID';
         yieldLabelEl.textContent = isLiquid ? 'Volume final da receita (ml)' : 'Peso final da receita (g)';
+        if (packageLabelEl) {
+            packageLabelEl.textContent = isLiquid ? 'Volume líquido da embalagem (ml)' : 'Peso líquido da embalagem (g)';
+        }
         portionLabelEl.textContent = isLiquid ? 'Porção (ml)' : 'Porção (g)';
 
         document.querySelectorAll('[data-type-card]').forEach((card) => {
@@ -108,6 +124,17 @@ export function init() {
             card.classList.toggle('border-rn-border', !selected);
             card.classList.toggle('bg-rn-surface', !selected);
         });
+    }
+
+    function updateHouseholdModeUI() {
+        const isProvided = (draft.householdMeasureMode || 'PROVIDED') === 'PROVIDED';
+        if (portionJustWrap) {
+            portionJustWrap.classList.toggle('hidden', isProvided);
+        }
+        if (householdEl) {
+            householdEl.disabled = !isProvided;
+            householdEl.classList.toggle('opacity-50', !isProvided);
+        }
     }
 
     function updateTotal() {
@@ -180,11 +207,6 @@ export function init() {
             unitSpan.className = 'text-xs text-rn-muted';
             unitSpan.textContent = 'g';
 
-            const kcalSpan = document.createElement('span');
-            kcalSpan.className = 'text-xs text-rn-muted ml-1';
-            kcalSpan.title = 'Cálculo nutricional ocorre apenas no servidor após salvar';
-            kcalSpan.textContent = 'kcal indisponível';
-
             const removeBtn = document.createElement('button');
             removeBtn.type = 'button';
             removeBtn.textContent = '×';
@@ -196,7 +218,7 @@ export function init() {
                 renderIngredients();
             });
 
-            controls.append(minusBtn, qtyInput, plusBtn, unitSpan, kcalSpan, removeBtn);
+            controls.append(minusBtn, qtyInput, plusBtn, unitSpan, removeBtn);
             top.append(nameWrap, controls);
 
             const errP = document.createElement('p');
@@ -302,11 +324,42 @@ export function init() {
         renderSearchResults(Array.isArray(res.data?.data) ? res.data.data : []);
     }
 
+    async function loadRegulatoryProfiles() {
+        if (!regProfileSelect) {
+            return;
+        }
+        const res = await requestJson('/api/regulatory-references');
+        regProfileSelect.replaceChildren();
+
+        if (!res.ok || !Array.isArray(res.data?.data) || res.data.data.length === 0) {
+            const opt = document.createElement('option');
+            opt.value = '';
+            opt.textContent = 'Nenhum perfil regulatório autorizado encontrado';
+            regProfileSelect.appendChild(opt);
+            return;
+        }
+
+        res.data.data.forEach((pair) => {
+            const opt = document.createElement('option');
+            opt.value = String(pair.regulatory_profile.id);
+            opt.textContent = `${pair.regulatory_profile.title} (v${pair.regulatory_profile.version})`;
+            regProfileSelect.appendChild(opt);
+        });
+
+        if (draft.regulatoryProfileId) {
+            regProfileSelect.value = String(draft.regulatoryProfileId);
+        } else if (res.data.data[0]?.regulatory_profile?.id) {
+            draft.regulatoryProfileId = String(res.data.data[0].regulatory_profile.id);
+            regProfileSelect.value = draft.regulatoryProfileId;
+            persistDraft();
+        }
+    }
+
     async function handleGenerate() {
         clearErrors();
         const built = buildRecipePayload(draft);
         if (!built.ok) {
-            let unmapped = [];
+            const unmapped = [];
             built.errors.forEach((err) => {
                 if (!showFieldError(err.field, err.message)) {
                     unmapped.push(err.message);
@@ -317,7 +370,7 @@ export function init() {
         }
 
         generateBtn.disabled = true;
-        generateBtn.textContent = 'Processando...';
+        generateBtn.textContent = 'Calculando tabela nutricional...';
 
         try {
             const outcome = await runNutritionPipeline({
@@ -359,16 +412,45 @@ export function init() {
         }
     }
 
-    // Hidratar estado inicial
-    nameEl.value = draft.name;
-    yieldEl.value = draft.yieldValue;
-    portionEl.value = draft.portionValue;
-    householdEl.value = draft.householdMeasure;
-    typeRadios.forEach((r) => {
-        r.checked = r.value === draft.productType;
-    });
-    updateTypeLabels();
-    renderIngredients();
+    function hydrateAllFields() {
+        nameEl.value = draft.name;
+        yieldEl.value = draft.yieldValue;
+        if (packageNetEl) {
+            packageNetEl.value = draft.packageNetValue || '';
+        }
+        portionEl.value = draft.portionValue;
+        householdEl.value = draft.householdMeasure;
+        if (techResponsibleEl) {
+            techResponsibleEl.value = draft.technicalResponsible || 'Responsável Técnico';
+        }
+        if (portionRefCodeEl) {
+            portionRefCodeEl.value = draft.portionReferenceCode || 'IN75-ANEXO-V';
+        }
+        if (portionRefSourceEl) {
+            portionRefSourceEl.value = draft.portionReferenceSource || 'ANVISA IN 75/2020 Anexo V — Porções de referência';
+        }
+        if (householdModeEl) {
+            householdModeEl.value = draft.householdMeasureMode || 'PROVIDED';
+        }
+        if (portionJustEl) {
+            portionJustEl.value = draft.portionJustification || '';
+        }
+        if (fiberAppEl) {
+            fiberAppEl.checked = Boolean(draft.fiberEnergyApplicable);
+        }
+        if (fiberJustEl) {
+            fiberJustEl.value = draft.fiberEnergyJustification || '';
+        }
+        typeRadios.forEach((r) => {
+            r.checked = r.value === draft.productType;
+        });
+        updateTypeLabels();
+        updateHouseholdModeUI();
+        renderIngredients();
+    }
+
+    hydrateAllFields();
+    loadRegulatoryProfiles();
 
     if (draft.unsavedNotice) {
         showBanner(draft.unsavedNotice, 'success');
@@ -384,6 +466,12 @@ export function init() {
         draft.yieldValue = e.target.value;
         persistDraft();
     });
+    if (packageNetEl) {
+        packageNetEl.addEventListener('input', (e) => {
+            draft.packageNetValue = e.target.value;
+            persistDraft();
+        });
+    }
     portionEl.addEventListener('input', (e) => {
         draft.portionValue = e.target.value;
         persistDraft();
@@ -392,6 +480,64 @@ export function init() {
         draft.householdMeasure = e.target.value;
         persistDraft();
     });
+    if (regProfileSelect) {
+        regProfileSelect.addEventListener('change', (e) => {
+            draft.regulatoryProfileId = e.target.value;
+            persistDraft();
+        });
+    }
+    if (techResponsibleEl) {
+        techResponsibleEl.addEventListener('input', (e) => {
+            draft.technicalResponsible = e.target.value;
+            persistDraft();
+        });
+    }
+    if (portionRefCodeEl) {
+        portionRefCodeEl.addEventListener('input', (e) => {
+            draft.portionReferenceCode = e.target.value;
+            persistDraft();
+        });
+    }
+    if (portionRefSourceEl) {
+        portionRefSourceEl.addEventListener('input', (e) => {
+            draft.portionReferenceSource = e.target.value;
+            persistDraft();
+        });
+    }
+    if (householdModeEl) {
+        householdModeEl.addEventListener('change', (e) => {
+            draft.householdMeasureMode = e.target.value;
+            persistDraft();
+            updateHouseholdModeUI();
+        });
+    }
+    if (portionJustEl) {
+        portionJustEl.addEventListener('input', (e) => {
+            draft.portionJustification = e.target.value;
+            persistDraft();
+        });
+    }
+    if (fiberAppEl) {
+        fiberAppEl.addEventListener('change', (e) => {
+            draft.fiberEnergyApplicable = Boolean(e.target.checked);
+            persistDraft();
+        });
+    }
+    if (fiberJustEl) {
+        fiberJustEl.addEventListener('input', (e) => {
+            draft.fiberEnergyJustification = e.target.value;
+            persistDraft();
+        });
+    }
+    if (clearDraftBtn) {
+        clearDraftBtn.addEventListener('click', () => {
+            draft = createEmptyDraft();
+            persistDraft();
+            hydrateAllFields();
+            clearErrors();
+        });
+    }
+
     typeRadios.forEach((radio) => {
         radio.addEventListener('change', (e) => {
             if (e.target.checked) {

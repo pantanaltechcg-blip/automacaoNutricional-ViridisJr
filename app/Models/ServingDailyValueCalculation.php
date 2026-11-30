@@ -45,4 +45,9 @@ class ServingDailyValueCalculation extends Model
     {
         return $this->belongsTo(AddedSugarsEvaluation::class);
     }
+
+    public function nutrientResolutionEvaluation(): BelongsTo
+    {
+        return $this->belongsTo(NutrientResolutionEvaluation::class);
+    }
 }

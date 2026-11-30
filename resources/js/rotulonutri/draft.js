@@ -6,8 +6,18 @@ export const STAGE_REPORT_KEY = 'rotulonutri.stageReport';
  *   name: string,
  *   productType: 'SOLID'|'LIQUID',
  *   yieldValue: string,
+ *   packageNetValue: string,
  *   portionValue: string,
  *   householdMeasure: string,
+ *   householdMeasureMode: 'PROVIDED'|'WAIVED'|'NOT_APPLICABLE',
+ *   portionJustification: string,
+ *   portionReferenceCode: string,
+ *   portionReferenceVersion: string,
+ *   portionReferenceSource: string,
+ *   technicalResponsible: string,
+ *   regulatoryProfileId: string,
+ *   fiberEnergyApplicable: boolean,
+ *   fiberEnergyJustification: string,
  *   ingredients: Array<{ foodId: number, name: string, source: string, quantity: string }>,
  *   recipeId: number|null,
  *   unsavedNotice: string|null,
@@ -18,8 +28,18 @@ export function createEmptyDraft() {
         name: '',
         productType: 'SOLID',
         yieldValue: '',
+        packageNetValue: '',
         portionValue: '',
         householdMeasure: '',
+        householdMeasureMode: 'PROVIDED',
+        portionJustification: '',
+        portionReferenceCode: 'IN75-ANEXO-V',
+        portionReferenceVersion: '2020.1',
+        portionReferenceSource: 'ANVISA IN 75/2020 Anexo V — Porções de referência',
+        technicalResponsible: 'Responsável Técnico',
+        regulatoryProfileId: '',
+        fiberEnergyApplicable: false,
+        fiberEnergyJustification: 'Carboidrato total da base TACO já inclui fração de fibra alimentar (evita dupla contagem energética).',
         ingredients: [],
         recipeId: null,
         unsavedNotice: null,
@@ -88,4 +108,14 @@ export function saveStageReport(report, storage = defaultStorage()) {
         return;
     }
     storage.setItem(STAGE_REPORT_KEY, JSON.stringify(report));
+}
+
+/**
+ * @param {Storage|null} [storage]
+ */
+export function clearStageReport(storage = defaultStorage()) {
+    if (!storage) {
+        return;
+    }
+    storage.removeItem(STAGE_REPORT_KEY);
 }

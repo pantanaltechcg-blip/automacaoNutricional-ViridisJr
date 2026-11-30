@@ -20,12 +20,14 @@ class LabelAssemblyScreenTest extends TestCase
         $this->get('/rotulos/999999/montagem')->assertStatus(404);
     }
 
-    public function test_renders_label_assembly_screen_with_disabled_pdf_when_declared_calculation_exists(): void
+    public function test_renders_label_assembly_screen_with_editable_config_and_active_pdf_export(): void
     {
         $recipe = Recipe::factory()->create([
             'name' => 'Produto Teste',
             'yield_value' => '400',
             'yield_unit' => 'g',
+            'package_net_value' => '400',
+            'package_net_unit' => 'g',
         ]);
 
         $calc003 = NutritionCalculation::query()->create([
@@ -105,13 +107,12 @@ class LabelAssemblyScreenTest extends TestCase
 
         $response->assertStatus(200);
         $response->assertSee('Montagem do Rótulo');
-        $response->assertSee('[Nome do produto]');
+        $response->assertSee('Produto Teste');
         $response->assertSee('Arquivo para impressão');
         $response->assertSee('Tamanho do rótulo');
         $response->assertSee('Formato');
         $response->assertSee('Nome do arquivo');
         $response->assertSee('Baixar PDF');
-        $response->assertSee('disabled', false);
         $response->assertSee('Editar informações');
     }
 }

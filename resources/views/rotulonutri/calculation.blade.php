@@ -4,7 +4,7 @@
 @section('page', 'calculation')
 @section('breadcrumb', 'Receita › Cálculo Nutricional')
 @section('heading', 'Cálculo Nutricional Base')
-@section('subheading', 'Valores exatos retornados pelo servidor (sem arredondamento ou conversão)')
+@section('subheading', 'Valores exatos retornados pelo servidor (decimal de conferência e razão racional exata)')
 
 @section('content')
 <div id="calculation-app"
@@ -33,13 +33,14 @@
                 <tr class="border-b border-rn-border text-left text-rn-muted">
                     <th scope="col" class="py-2 pr-3 font-semibold">Nutriente</th>
                     <th scope="col" class="py-2 pr-3 font-semibold">Unidade</th>
-                    <th scope="col" class="py-2 pr-3 font-semibold">Total (razão exata)</th>
+                    <th scope="col" class="py-2 pr-3 font-semibold">Por 100 g/ml</th>
+                    <th scope="col" class="py-2 pr-3 font-semibold">Total da receita</th>
                     <th scope="col" class="py-2 pr-3 font-semibold">Completude</th>
                     <th scope="col" class="py-2 font-semibold">Estados qualitativos</th>
                 </tr>
                 </thead>
                 <tbody id="calc-nutrients-body" class="divide-y divide-rn-border/70">
-                <tr><td colspan="5" class="py-4 text-rn-muted">Carregando...</td></tr>
+                <tr><td colspan="6" class="py-4 text-rn-muted">Carregando...</td></tr>
                 </tbody>
             </table>
         </div>

@@ -338,9 +338,11 @@ class AddedSugarsFormulationTest extends TestCase
         $originalEnv = $this->app['env'];
         $this->app['env'] = 'production';
         try {
-            $prodEval = $this->postJson("/api/nutrition-calculations/{$calc->getKey()}/added-sugars-evaluations", [
-                'formulation_version_id' => $v1Id,
-            ])->assertCreated();
+            $prodEval = $this->withSession(['_token' => 'prod-test-token'])
+                ->withHeader('X-CSRF-TOKEN', 'prod-test-token')
+                ->postJson("/api/nutrition-calculations/{$calc->getKey()}/added-sugars-evaluations", [
+                    'formulation_version_id' => $v1Id,
+                ])->assertCreated();
             $prodEval->assertJsonPath('data.is_regulatory_eligible', false)
                 ->assertJsonPath('data.causes.0.cause_code', 'TEST_FIXTURE_NOT_ALLOWED');
         } finally {

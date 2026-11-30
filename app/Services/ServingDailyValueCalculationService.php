@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\Models\AddedSugarsEvaluation;
+use App\Models\NutrientResolutionEvaluation;
+use App\Models\NutrientResolutionEvaluationNutrient;
 use App\Models\NutritionCalculation;
 use App\Models\PortionAuthorization;
 use App\Models\RegulatoryEnergyApplicability;
@@ -64,6 +66,22 @@ class ServingDailyValueCalculationService
                 }
             }
 
+            $nutrientResolutionEvaluation = null;
+            if (isset($input['nutrient_resolution_evaluation_id']) && $input['nutrient_resolution_evaluation_id'] !== null) {
+                $nutrientResolutionEvaluation = NutrientResolutionEvaluation::query()
+                    ->with([
+                        'nutrients' => fn ($q) => $q->orderBy('nutrient_id'),
+                        'causes' => fn ($q) => $q->orderBy('id'),
+                    ])
+                    ->findOrFail((int) $input['nutrient_resolution_evaluation_id']);
+
+                if ((int) $nutrientResolutionEvaluation->nutrition_calculation_id !== (int) $source->getKey()) {
+                    throw ValidationException::withMessages([
+                        'nutrient_resolution_evaluation_id' => 'A avaliação de resolução técnica informada pertence a outra execução nutricional.',
+                    ]);
+                }
+            }
+
             $this->gates->assertPortionAuthorized($source, $authorization, $input['portion']);
             $nutrientRows = $this->nutrientRows($source, $input['portion']['value']);
             $regulatory = $this->regulatoryRows(
@@ -72,6 +90,7 @@ class ServingDailyValueCalculationService
                 $source,
                 $input['portion']['value'],
                 $addedSugarsEvaluation,
+                $nutrientResolutionEvaluation,
             );
             $applicabilities = RegulatoryEnergyApplicability::query()
                 ->where('nutrition_calculation_id', $source->getKey())
@@ -128,6 +147,10 @@ class ServingDailyValueCalculationService
                 'added_sugars_reference_numerator' => $addedSugarsEvaluation?->reference_numerator,
                 'added_sugars_reference_denominator' => $addedSugarsEvaluation?->reference_denominator,
                 'added_sugars_reference_unit' => $addedSugarsEvaluation?->reference_unit,
+                'nutrient_resolution_evaluation_id' => $nutrientResolutionEvaluation?->getKey(),
+                'nutrient_resolution_version_number' => $nutrientResolutionEvaluation?->resolution_version_number,
+                'nutrient_resolution_validation_status' => $nutrientResolutionEvaluation?->validation_status,
+                'nutrient_resolution_is_regulatory_eligible' => $nutrientResolutionEvaluation?->is_regulatory_eligible,
                 'rules_version' => ServingDailyValueCalculation::RULES_VERSION,
             ]);
 
@@ -242,8 +265,12 @@ class ServingDailyValueCalculationService
         NutritionCalculation $source,
         string $portionValue,
         ?AddedSugarsEvaluation $addedSugarsEvaluation = null,
+        ?NutrientResolutionEvaluation $nutrientResolutionEvaluation = null,
     ): array {
         $nutrients = collect($nutrientRows)->keyBy('nutrient_id');
+        $resolvedNutrients = $nutrientResolutionEvaluation instanceof NutrientResolutionEvaluation
+            ? $nutrientResolutionEvaluation->nutrients->keyBy('nutrient_id')
+            : collect();
         $rows = [];
         $causes = [];
         $authorizedMappings = [];
@@ -327,6 +354,73 @@ class ServingDailyValueCalculationService
             $mappingAuthorized = $profileAuthorized && $this->gates->mappingAuthorized($mapping);
             $authorizedMappings[$mapping->map_code] = $mappingAuthorized;
             $authorized = $mappingAuthorized && is_array($nutrient);
+
+            /** @var ?NutrientResolutionEvaluationNutrient $resolvedNutrient */
+            $resolvedNutrient = $mapping->nutrient_id === null
+                ? null
+                : $resolvedNutrients->get((int) $mapping->nutrient_id);
+
+            $canUseResolution = $authorized
+                && ! (bool) $nutrient['is_complete']
+                && $nutrientResolutionEvaluation instanceof NutrientResolutionEvaluation
+                && (bool) $nutrientResolutionEvaluation->is_regulatory_eligible
+                && $resolvedNutrient instanceof NutrientResolutionEvaluationNutrient
+                && (bool) $resolvedNutrient->is_regulatory_eligible
+                && (bool) $resolvedNutrient->is_complete
+                && $resolvedNutrient->total_numerator !== null
+                && $resolvedNutrient->total_denominator !== null
+                && $resolvedNutrient->reference_numerator !== null
+                && $resolvedNutrient->reference_denominator !== null;
+
+            if ($canUseResolution) {
+                $yield = $this->rawString($source, 'yield_value');
+                $value = $this->arithmetic->multiplyRatioByDecimal(
+                    (string) $resolvedNutrient->total_numerator,
+                    (string) $resolvedNutrient->total_denominator,
+                    $portionValue,
+                )->dividedBy($this->arithmetic->fromDecimal($yield));
+
+                if ($mapping->conversion_status === 'AUTHORIZED') {
+                    $value = $value->multipliedBy($this->arithmetic->fromRatio(
+                        $this->rawString($mapping, 'conversion_numerator'),
+                        $this->rawString($mapping, 'conversion_denominator'),
+                    ));
+                }
+
+                $ratio = $this->arithmetic->ratio($value);
+
+                $rows[] = [
+                    'map_code' => $mapping->map_code,
+                    'component_name' => $mapping->component_name,
+                    'technical_status' => $mapping->technical_status,
+                    'nutrient_id' => $mapping->nutrient_id,
+                    'nutrient_name' => $nutrient['nutrient_name'] ?? null,
+                    'source_unit' => $mapping->source_unit,
+                    'regulatory_unit' => $mapping->regulatory_unit,
+                    'map_source_reference' => $mapping->source_reference,
+                    ...$this->evidenceSnapshot($mapping, 'evidence_', 'map_evidence_'),
+                    'map_validated_by' => $mapping->validated_by,
+                    'map_validated_on' => $mapping->validated_on,
+                    'conversion_status' => $mapping->conversion_status,
+                    'conversion_source_unit' => $mapping->conversion_source_unit,
+                    'conversion_target_unit' => $mapping->conversion_target_unit,
+                    'conversion_numerator' => $this->nullableString($mapping->getRawOriginal('conversion_numerator')),
+                    'conversion_denominator' => $this->nullableString($mapping->getRawOriginal('conversion_denominator')),
+                    ...$this->evidenceSnapshot($mapping, 'conversion_evidence_', 'conversion_evidence_'),
+                    'conversion_validated_by' => $mapping->conversion_validated_by,
+                    'conversion_validated_on' => $mapping->conversion_validated_on,
+                    'value_source_type' => 'REGULATORY_NUTRIENT_RESOLUTION',
+                    'source_reference_numerator' => (string) $resolvedNutrient->reference_numerator,
+                    'source_reference_denominator' => (string) $resolvedNutrient->reference_denominator,
+                    'value_numerator' => $ratio['numerator'],
+                    'value_denominator' => $ratio['denominator'],
+                    'is_complete' => true,
+                    'availability' => 'AVAILABLE',
+                ];
+
+                continue;
+            }
+
             $ratio = null;
 
             if ($authorized && $nutrient['portion_numerator'] !== null) {

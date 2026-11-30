@@ -30,6 +30,7 @@ class StoreServingDailyValueCalculationRequest extends FormRequest
             'portion_authorization_id' => ['required', 'integer', 'exists:portion_authorizations,id'],
             'regulatory_profile_id' => ['required', 'integer', 'exists:regulatory_profiles,id'],
             'added_sugars_evaluation_id' => ['nullable', 'integer', 'exists:added_sugars_evaluations,id'],
+            'nutrient_resolution_evaluation_id' => ['nullable', 'integer', 'exists:nutrient_resolution_evaluations,id'],
         ];
     }
 }

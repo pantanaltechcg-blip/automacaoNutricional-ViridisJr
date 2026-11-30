@@ -57,6 +57,12 @@ class ServingDailyValueCalculationResource extends JsonResource
                     'value' => $this->ratio($this->resource->added_sugars_reference_numerator, $this->resource->added_sugars_reference_denominator),
                 ],
             ] : null,
+            'nutrient_resolution_evaluation' => $this->resource->nutrient_resolution_evaluation_id !== null ? [
+                'id' => (int) $this->resource->nutrient_resolution_evaluation_id,
+                'resolution_version_number' => (int) $this->resource->nutrient_resolution_version_number,
+                'validation_status' => $this->resource->nutrient_resolution_validation_status,
+                'is_regulatory_eligible' => (bool) $this->resource->nutrient_resolution_is_regulatory_eligible,
+            ] : null,
             'nutrients' => $this->resource->nutrients->map(fn ($nutrient): array => [
                 'nutrient' => ['id' => (int) $nutrient->nutrient_id, 'name' => $nutrient->nutrient_name, 'unit' => $nutrient->nutrient_unit],
                 'source_total' => $this->nutrientValue($nutrient, 'source_'),

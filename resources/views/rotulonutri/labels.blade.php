@@ -64,7 +64,11 @@
                         @endif
                     </div>
 
-                    <div class="mt-4 flex justify-end">
+                    <div class="mt-4 flex flex-wrap justify-end gap-2">
+                        <a href="{{ route('labels.pdf', ['declaredNutritionCalculation' => $calculation->id]) }}"
+                           class="rounded-xl border border-rn-border px-4 py-2 text-sm font-semibold text-rn-ink transition-colors hover:bg-rn-surface-soft">
+                            Baixar PDF
+                        </a>
                         <a href="{{ route('labels.assembly', ['declaredNutritionCalculation' => $calculation->id]) }}"
                            class="rounded-xl border border-rn-border-strong px-4 py-2 text-sm font-semibold text-rn-primary transition-colors hover:bg-rn-surface-soft">
                             Abrir montagem

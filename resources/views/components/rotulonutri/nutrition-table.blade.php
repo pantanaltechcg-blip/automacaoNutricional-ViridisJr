@@ -54,7 +54,7 @@
 
     @unless ($compact)
         <p class="text-[11px] text-rn-muted mt-2 pt-2 border-t border-rn-border">
-            *% Valores Diários de referência.
+            *Percentual de valores diários fornecidos pela porção.
         </p>
     @endunless
 </div>
