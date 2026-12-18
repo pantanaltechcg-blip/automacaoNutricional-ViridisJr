@@ -109,6 +109,13 @@ class LabelAssemblyScreenTest extends TestCase
         $response->assertSee('Montagem do Rótulo');
         $response->assertSee('Produto Teste');
         $response->assertSee('Arquivo para impressão');
+        $response->assertSee('Denominação de venda (opcional)');
+        $response->assertSee('Razão social (opcional)');
+        $response->assertSee('CPF/CNPJ (opcional)');
+        $response->assertSee('Endereço (opcional)');
+        $response->assertSee('Instruções de conservação (opcional)');
+        $response->assertSee('Sem fundo na informação nutricional');
+        $response->assertSee('text-justify', false);
         $response->assertSee('Tamanho do rótulo');
         $response->assertSee('Formato');
         $response->assertSee('Nome do arquivo');

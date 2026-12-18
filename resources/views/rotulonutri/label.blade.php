@@ -42,20 +42,33 @@
             <div class="w-full max-w-md bg-white border border-rn-border rounded-xl p-6 shadow-xs flex flex-col gap-4">
                 <p data-preview-product-name class="text-xl font-bold text-center text-rn-ink">{{ $labelConfig['product_name'] }}</p>
 
-                <p class="text-xs text-rn-muted leading-relaxed">
-                    <strong class="text-rn-ink">Ingredientes:</strong>
-                    <span data-preview-ingredients>{{ $labelConfig['ingredients_list'] ?: '—' }}</span>
-                </p>
-
-                <p data-preview-allergens
-                   class="{{ empty($labelConfig['allergens_notice']) ? 'hidden' : '' }} text-xs font-bold uppercase text-rn-ink leading-relaxed">
-                    {{ $labelConfig['allergens_notice'] }}
+                <p data-preview-sale-denomination
+                   class="{{ empty($labelConfig['sale_denomination']) ? 'hidden' : '' }} text-xs text-rn-ink">
+                    Denominação de venda: {{ $labelConfig['sale_denomination'] }}
                 </p>
 
                 <x-rotulonutri.nutrition-table
                     :baseLabel="$declaredCalculation->source_yield_unit === 'ml' ? '100 ml' : '100 g'"
                     :servingsPerPackageText="$labelConfig['servings_per_package_text'] ?: '—'"
-                    :compact="false" />
+                    :compact="false"
+                    data-label-table-background
+                    style="background-color: {{ $labelConfig['transparent_nutrition_table'] ? 'transparent' : '#fff' }}" />
+
+                <p data-preview-ingredients
+                   class="{{ empty($labelConfig['ingredients_list']) ? 'hidden' : '' }} text-xs text-rn-muted leading-relaxed text-justify">
+                    <strong class="text-rn-ink">INGREDIENTES:</strong> {{ $labelConfig['ingredients_list'] }}
+                </p>
+
+                <p data-preview-allergens
+                   class="{{ empty($labelConfig['allergens_notice']) ? 'hidden' : '' }} text-xs font-bold uppercase text-rn-ink leading-relaxed text-justify">
+                    {{ $labelConfig['allergens_notice'] }}
+                </p>
+
+                <div class="text-xs text-rn-muted leading-relaxed">
+                    <p data-preview-legal-name class="{{ empty($labelConfig['legal_name']) ? 'hidden' : '' }}">Razão social: {{ $labelConfig['legal_name'] }}</p>
+                    <p data-preview-taxpayer-document class="{{ empty($labelConfig['taxpayer_document']) ? 'hidden' : '' }}">CPF/CNPJ: {{ $labelConfig['taxpayer_document'] }}</p>
+                    <p data-preview-business-address class="{{ empty($labelConfig['business_address']) ? 'hidden' : '' }}">Endereço: {{ $labelConfig['business_address'] }}</p>
+                </div>
 
                 <p data-preview-footer class="text-[11px] text-rn-muted text-center">
                     {{ collect([
@@ -63,7 +76,12 @@
                         !empty($labelConfig['expiry_date']) ? 'Validade: '.$labelConfig['expiry_date'] : null,
                         $labelConfig['net_weight_label'] ?: null,
                         $labelConfig['manufacturer_contact'] ?: null,
-                    ])->filter()->implode(' · ') ?: 'Informe lote, validade, peso líquido e contato ao lado' }}
+                    ])->filter()->implode(' · ') ?: 'Lote, validade, peso líquido e contato são opcionais.' }}
+                </p>
+
+                <p data-preview-conservation
+                   class="{{ empty($labelConfig['conservation_instructions']) ? 'hidden' : '' }} text-xs text-rn-muted leading-relaxed">
+                    Conservação: {{ $labelConfig['conservation_instructions'] }}
                 </p>
             </div>
         </section>
@@ -80,9 +98,34 @@
             </div>
 
             <div class="flex flex-col gap-1">
+                <label for="label-sale-denomination" class="text-xs font-medium text-rn-ink">Denominação de venda (opcional)</label>
+                <input id="label-sale-denomination" type="text" value="{{ $labelConfig['sale_denomination'] }}"
+                       class="rounded-xl bg-rn-input border border-rn-border px-3 py-2 text-xs text-rn-ink">
+            </div>
+
+            <div class="flex flex-col gap-1">
                 <label for="label-ingredients-list" class="text-xs font-medium text-rn-ink">Lista de ingredientes (ordem decrescente)</label>
                 <textarea id="label-ingredients-list" rows="3"
                           class="rounded-xl bg-rn-input border border-rn-border px-3 py-2 text-xs text-rn-ink">{{ $labelConfig['ingredients_list'] }}</textarea>
+            </div>
+
+            <div class="grid grid-cols-2 gap-3">
+                <div class="flex flex-col gap-1">
+                    <label for="label-legal-name" class="text-xs font-medium text-rn-ink">Razão social (opcional)</label>
+                    <input id="label-legal-name" type="text" value="{{ $labelConfig['legal_name'] }}"
+                           class="rounded-xl bg-rn-input border border-rn-border px-3 py-2 text-xs text-rn-ink">
+                </div>
+                <div class="flex flex-col gap-1">
+                    <label for="label-taxpayer-document" class="text-xs font-medium text-rn-ink">CPF/CNPJ (opcional)</label>
+                    <input id="label-taxpayer-document" type="text" value="{{ $labelConfig['taxpayer_document'] }}"
+                           class="rounded-xl bg-rn-input border border-rn-border px-3 py-2 text-xs text-rn-ink">
+                </div>
+            </div>
+
+            <div class="flex flex-col gap-1">
+                <label for="label-business-address" class="text-xs font-medium text-rn-ink">Endereço (opcional)</label>
+                <textarea id="label-business-address" rows="2"
+                          class="rounded-xl bg-rn-input border border-rn-border px-3 py-2 text-xs text-rn-ink">{{ $labelConfig['business_address'] }}</textarea>
             </div>
 
             <div class="flex flex-col gap-1">
@@ -131,6 +174,19 @@
                        placeholder="Ex.: SAC: (67) 99999-0000 · CNPJ 00.000.000/0001-00"
                        class="rounded-xl bg-rn-input border border-rn-border px-3 py-2 text-xs text-rn-ink">
             </div>
+
+            <div class="flex flex-col gap-1">
+                <label for="label-conservation-instructions" class="text-xs font-medium text-rn-ink">Instruções de conservação (opcional)</label>
+                <textarea id="label-conservation-instructions" rows="2"
+                          class="rounded-xl bg-rn-input border border-rn-border px-3 py-2 text-xs text-rn-ink">{{ $labelConfig['conservation_instructions'] }}</textarea>
+            </div>
+
+            <label for="label-transparent-nutrition-table" class="flex items-start gap-2 rounded-xl border border-rn-border p-3 text-xs text-rn-ink">
+                <input id="label-transparent-nutrition-table" type="checkbox" value="1"
+                       @checked($labelConfig['transparent_nutrition_table'])
+                       class="mt-0.5 rounded border-rn-border-strong text-rn-primary focus:ring-rn-primary">
+                <span>Sem fundo na informação nutricional</span>
+            </label>
 
             <div class="grid grid-cols-2 gap-3 border-t border-rn-border pt-3">
                 <div class="flex flex-col gap-1">

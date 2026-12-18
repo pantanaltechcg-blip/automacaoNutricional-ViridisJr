@@ -11,8 +11,14 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 #[Fillable([
     'declared_nutrition_calculation_id',
     'product_name',
+    'sale_denomination',
     'ingredients_list',
     'allergens_notice',
+    'legal_name',
+    'taxpayer_document',
+    'business_address',
+    'conservation_instructions',
+    'transparent_nutrition_table',
     'batch_code',
     'expiry_date',
     'net_weight_label',
@@ -31,6 +37,13 @@ class LabelConfiguration extends Model
     public const LAYOUT_HORIZONTAL = 'HORIZONTAL';
 
     public const LAYOUT_LINEAR = 'LINEAR';
+
+    protected function casts(): array
+    {
+        return [
+            'transparent_nutrition_table' => 'boolean',
+        ];
+    }
 
     public function declaredNutritionCalculation(): BelongsTo
     {

@@ -20,6 +20,8 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        $middleware->trustProxies(at: ['REMOTE_ADDR'], headers: Request::HEADER_X_FORWARDED_PROTO);
+
         $middleware->prependToGroup('api', [
             EncryptCookies::class,
             AddQueuedCookiesToResponse::class,
