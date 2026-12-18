@@ -218,7 +218,47 @@ class EndToEndNutritionFlowTest extends TestCase
             'label_width_cm' => 10,
             'label_height_cm' => 15,
             'file_name' => 'pao-integral.pdf',
-        ])->assertOk()->assertJsonPath('data.product_name', 'Pão Integral Artesanal');
+        ])->assertOk()
+            ->assertJsonPath('data.product_name', 'Pão Integral Artesanal')
+            ->assertJsonPath('data.sale_denomination', '')
+            ->assertJsonPath('data.legal_name', '')
+            ->assertJsonPath('data.taxpayer_document', '')
+            ->assertJsonPath('data.business_address', '')
+            ->assertJsonPath('data.conservation_instructions', '')
+            ->assertJsonPath('data.transparent_nutrition_table', false);
+
+        $labelFields = [
+            'sale_denomination' => 'Biscoito integral',
+            'legal_name' => 'EMPRESA DE TESTE LTDA',
+            'taxpayer_document' => '00.000.000/0001-00',
+            'business_address' => 'Rua dos Testes, 123 - Campo Grande/MS',
+            'conservation_instructions' => 'Conservar em local seco e arejado.',
+            'transparent_nutrition_table' => false,
+        ];
+        $labelConfiguration = [
+            'product_name' => 'Pão Integral Artesanal',
+            'ingredients_list' => 'Farinha de trigo enriquecida, açúcar, manteiga, cacau em pó, leite em pó, fermento químico e sal.',
+            'allergens_notice' => 'ALÉRGICOS: CONTÉM TRIGO, LEITE E SOJA. PODE CONTER AMENDOIM, AVELÃS E CASTANHA-DE-CAJU.',
+            'batch_code' => 'L2026-09',
+            'expiry_date' => '30/12/2027',
+            'net_weight_label' => 'Peso líquido: 400 g',
+            'manufacturer_contact' => 'SAC: contato@empresa.com.br',
+            'servings_per_package_text' => '8',
+            'layout_model' => 'VERTICAL',
+            'font_size_pt' => 10,
+            'label_width_cm' => 10,
+            'label_height_cm' => 15,
+            'file_name' => 'pao-integral.pdf',
+        ];
+        $this->putJson("/api/declared-nutrition-calculations/{$declaredId}/label-configuration", [
+            ...$labelConfiguration,
+            ...$labelFields,
+        ])->assertOk()
+            ->assertJsonPath('data.sale_denomination', 'Biscoito integral')
+            ->assertJsonPath('data.legal_name', 'EMPRESA DE TESTE LTDA')
+            ->assertJsonPath('data.taxpayer_document', '00.000.000/0001-00')
+            ->assertJsonPath('data.business_address', 'Rua dos Testes, 123 - Campo Grande/MS')
+            ->assertJsonPath('data.conservation_instructions', 'Conservar em local seco e arejado.');
 
         // 10. Download real do PDF
         $pdfRes = $this->get("/rotulos/{$declaredId}/pdf")->assertOk();
@@ -226,5 +266,25 @@ class EndToEndNutritionFlowTest extends TestCase
         $binary = $pdfRes->getContent();
         $this->assertStringStartsWith('%PDF-1.4', $binary);
         $this->assertStringContainsString('%%EOF', $binary);
+        $this->assertStringContainsString('EMPRESA DE TESTE LTDA', $binary);
+        $this->assertStringContainsString('00.000.000/0001-00', $binary);
+        $this->assertStringContainsString('Rua dos Testes, 123 - Campo Grande/MS', $binary);
+        $this->assertStringContainsString('Conservar em local seco e arejado.', $binary);
+        $this->assertStringContainsString('1 1 1 rg', $binary);
+        $this->assertStringContainsString('0.00 0.00 0.00 rg', $binary, 'A tabela vertical deve incluir a faixa preta da referência visual.');
+        $this->assertStringContainsString('100 g', $binary);
+        $this->assertStringContainsString('%VD*', $binary);
+        $this->assertStringContainsString(' Tw ', $binary);
+        $this->assertLessThan(strpos($binary, 'INGREDIENTES'), strpos($binary, 'INFORMA'));
+
+        $transparentLabel = $this->putJson("/api/declared-nutrition-calculations/{$declaredId}/label-configuration", [
+            ...$labelConfiguration,
+            ...$labelFields,
+            'transparent_nutrition_table' => true,
+        ])->assertOk();
+        $this->assertTrue($transparentLabel->json('data.transparent_nutrition_table'));
+
+        $transparentPdf = $this->get("/rotulos/{$declaredId}/pdf")->assertOk()->getContent();
+        $this->assertStringNotContainsString('1 1 1 rg', $transparentPdf);
     }
 }
