@@ -108,7 +108,7 @@ class LabelPdfGeneratorService
             );
         }
 
-        $y -= 7.0;
+        $y -= 14.0;
 
         $bodySize = max(6.0, $baseFontSize - 1.5);
         $ingredientsText = trim((string) ($config['ingredients_list'] ?? ''));
@@ -406,7 +406,9 @@ class LabelPdfGeneratorService
         $tableOpsStart = count($ops);
         $fontSize = max(5.5, min(9.5, $baseFontSize - 1.5));
         $pad = 4.5;
-        $headerSize = min(20.0, max(16.0, $fontSize + 10.0));
+        $heading = 'INFORMAÇÃO NUTRICIONAL';
+        $headingWidthAtOnePoint = $this->estimateTextWidth($heading, 1.0, true);
+        $headerSize = min(20.0, $fontSize + 10.0, ($width * 0.94) / $headingWidthAtOnePoint);
         $rowHeight = max(14.0, $fontSize + 6.0);
 
         $labelWidth = $width * 0.54;
@@ -424,7 +426,7 @@ class LabelPdfGeneratorService
         ];
 
         $y = $topY - ($headerSize + 3.0);
-        $ops[] = $this->drawCenteredText('INFORMAÇÃO NUTRICIONAL', $x + ($width / 2), $y, $headerSize, true);
+        $ops[] = $this->drawCenteredText($heading, $x + ($width / 2), $y, $headerSize, true);
         $y -= 4.0;
         $ops[] = $this->drawLine($x, $y, $x + $width, $y, 1.3);
 
@@ -452,7 +454,9 @@ class LabelPdfGeneratorService
         $ops[] = $this->drawLine($x, $headerBottom, $x + $width, $headerBottom, 0.8);
 
         foreach ($rows as $row) {
-            $baseline = $y - ($rowHeight / 2) + 2.0;
+            // Deslocamento da linha de base para centralizar a altura visual
+            // dos glifos entre as regras, sem cruzar o texto com a borda.
+            $baseline = $y - ($rowHeight / 2) - 2.0;
             $labelX = $x + $pad + ($row['indent'] ? 6.0 : 0.0);
             $ops[] = $this->drawText($row['label'], $labelX, $baseline, $fontSize, false);
             $ops[] = $this->drawCenteredText($row['base'], $centers[1], $baseline, $fontSize, false);
@@ -549,7 +553,7 @@ class LabelPdfGeneratorService
         bool $boldText = false,
     ): float {
         $label = mb_strtoupper($label).':';
-        $labelWidth = $this->estimateTextWidth($label.' ', $size, true);
+        $labelWidth = $this->estimateTextWidth($label.' ', $size, true) + 3.0;
         $bodyLines = $this->wrapTextWithFirstLineWidth(
             $text,
             max(1.0, $width - $labelWidth),
@@ -755,9 +759,44 @@ class LabelPdfGeneratorService
 
     private function estimateTextWidth(string $text, float $size, bool $bold): float
     {
-        $factor = $bold ? 0.56 : 0.52;
+        $normalWidths = [
+            ' ' => 278, '!' => 278, '"' => 355, '#' => 556, '$' => 556, '%' => 889, '&' => 667, "'" => 191, '(' => 333, ')' => 333,
+            '*' => 389, '+' => 584, ',' => 278, '-' => 333, '.' => 278, '/' => 278, ':' => 278, ';' => 278, '<' => 584, '=' => 584,
+            '>' => 584, '?' => 556, '@' => 1015, '[' => 278, '\\' => 278, ']' => 278, '^' => 469, '_' => 556, '`' => 222, '{' => 334,
+            '|' => 260, '}' => 334, '~' => 584,
+        ];
+        $boldWidths = [
+            ' ' => 278, '!' => 333, '"' => 474, '#' => 556, '$' => 556, '%' => 889, '&' => 722, "'" => 238, '(' => 333, ')' => 333,
+            '*' => 389, '+' => 584, ',' => 278, '-' => 333, '.' => 278, '/' => 278, ':' => 333, ';' => 333, '<' => 584, '=' => 584,
+            '>' => 584, '?' => 611, '@' => 975, '[' => 333, '\\' => 278, ']' => 333, '^' => 584, '_' => 556, '`' => 333, '{' => 389,
+            '|' => 280, '}' => 389, '~' => 584,
+        ];
+        $letterWidths = $bold ? [
+            'A' => 722, 'B' => 667, 'C' => 667, 'D' => 722, 'E' => 611, 'F' => 556, 'G' => 722, 'H' => 722, 'I' => 278, 'J' => 556,
+            'K' => 667, 'L' => 556, 'M' => 833, 'N' => 722, 'O' => 778, 'P' => 667, 'Q' => 778, 'R' => 722, 'S' => 667, 'T' => 611,
+            'U' => 722, 'V' => 667, 'W' => 944, 'X' => 667, 'Y' => 667, 'Z' => 611,
+            'a' => 556, 'b' => 611, 'c' => 556, 'd' => 611, 'e' => 556, 'f' => 333, 'g' => 611, 'h' => 611, 'i' => 278, 'j' => 278,
+            'k' => 556, 'l' => 278, 'm' => 889, 'n' => 611, 'o' => 611, 'p' => 611, 'q' => 611, 'r' => 389, 's' => 556, 't' => 333,
+            'u' => 611, 'v' => 556, 'w' => 778, 'x' => 556, 'y' => 556, 'z' => 500,
+        ] : [
+            'A' => 667, 'B' => 667, 'C' => 722, 'D' => 722, 'E' => 667, 'F' => 611, 'G' => 778, 'H' => 722, 'I' => 278, 'J' => 500,
+            'K' => 667, 'L' => 556, 'M' => 833, 'N' => 722, 'O' => 778, 'P' => 667, 'Q' => 778, 'R' => 722, 'S' => 667, 'T' => 611,
+            'U' => 722, 'V' => 667, 'W' => 944, 'X' => 667, 'Y' => 667, 'Z' => 611,
+            'a' => 556, 'b' => 556, 'c' => 500, 'd' => 556, 'e' => 556, 'f' => 278, 'g' => 556, 'h' => 556, 'i' => 222, 'j' => 222,
+            'k' => 500, 'l' => 222, 'm' => 833, 'n' => 556, 'o' => 556, 'p' => 556, 'q' => 556, 'r' => 333, 's' => 500, 't' => 278,
+            'u' => 556, 'v' => 500, 'w' => 722, 'x' => 500, 'y' => 500, 'z' => 500,
+        ];
+        $digitWidths = array_fill_keys(str_split('0123456789'), 556);
+        $widths = array_merge($bold ? $boldWidths : $normalWidths, $digitWidths, $letterWidths);
+        $transliterated = iconv('UTF-8', 'ASCII//TRANSLIT//IGNORE', $text);
+        $measurableText = $transliterated === false ? $text : $transliterated;
+        $units = 0;
 
-        return mb_strlen($text) * $size * $factor;
+        foreach (str_split($measurableText) as $character) {
+            $units += $widths[$character] ?? 556;
+        }
+
+        return $units * $size / 1000;
     }
 
     private function encodePdfText(string $text): string
