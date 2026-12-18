@@ -27,6 +27,8 @@ class LabelPdfLayoutTest extends TestCase
         self::assertTrue($this->containsOperation($operations, 'q 0.00 0.00 0.00 rg'));
         self::assertTrue($this->containsOperation($operations, ' re S'));
         self::assertTrue($this->containsOperation($operations, '100 g'));
+        self::assertTrue($this->containsOperation($operations, '18.50 Tf'));
+        self::assertTrue($this->containsOperation($operations, '(30 g) Tj'));
         self::assertGreaterThanOrEqual(3, $this->verticalGridLineCount($operations));
         self::assertTrue($this->containsOperation($operations, '1 1 1 rg'));
     }
@@ -41,6 +43,19 @@ class LabelPdfLayoutTest extends TestCase
         self::assertGreaterThanOrEqual(3, $this->verticalGridLineCount($operations));
         self::assertTrue($this->containsOperation($operations, 'q 0.00 0.00 0.00 rg'));
         self::assertFalse($this->containsOperation($operations, '1 1 1 rg'));
+    }
+
+    public function test_page_height_expands_and_translates_content_when_footer_would_be_clipped(): void
+    {
+        $service = (new ReflectionClass(LabelPdfGeneratorService::class))->newInstanceWithoutConstructor();
+        $method = (new ReflectionClass(LabelPdfGeneratorService::class))->getMethod('fitPageHeightToContent');
+
+        [$height, $operations] = $method->invoke($service, 425.2, -15.08, 14.0, ['text operation']);
+
+        self::assertSame(454.28, $height);
+        self::assertSame('q 1 0 0 1 0 29.08 cm', $operations[0]);
+        self::assertSame('Q', $operations[array_key_last($operations)]);
+        self::assertSame('text operation', $operations[1]);
     }
 
     /**
@@ -58,6 +73,7 @@ class LabelPdfLayoutTest extends TestCase
             $rows,
             '100 g',
             '30 g (1 unidade)',
+            '30 g',
             'Cerca de 3',
             14.0,
             400.0,
