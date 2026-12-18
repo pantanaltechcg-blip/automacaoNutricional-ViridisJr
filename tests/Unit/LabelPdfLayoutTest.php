@@ -27,10 +27,24 @@ class LabelPdfLayoutTest extends TestCase
         self::assertTrue($this->containsOperation($operations, 'q 0.00 0.00 0.00 rg'));
         self::assertTrue($this->containsOperation($operations, ' re S'));
         self::assertTrue($this->containsOperation($operations, '100 g'));
-        self::assertTrue($this->containsOperation($operations, '18.50 Tf'));
+        self::assertTrue((bool) preg_match('/BT \/F2 (?:1[6-9]|20)\.\d{2} Tf/', implode("\n", $operations)));
         self::assertTrue($this->containsOperation($operations, '(30 g) Tj'));
         self::assertGreaterThanOrEqual(3, $this->verticalGridLineCount($operations));
         self::assertTrue($this->containsOperation($operations, '1 1 1 rg'));
+
+        $headerRuleIndex = null;
+        foreach ($operations as $index => $operation) {
+            if (preg_match('/^0\.80 w [\d.]+ ([\d.]+) m [\d.]+ \1 l S$/', $operation)) {
+                $headerRuleIndex = $index;
+                break;
+            }
+        }
+
+        self::assertNotFalse($headerRuleIndex);
+        self::assertMatchesRegularExpression('/^BT \/F1 8\.50 Tf [\d.]+ ([\d.]+) Td/', $operations[$headerRuleIndex + 1]);
+        preg_match('/^0\.80 w [\d.]+ ([\d.]+) m/', $operations[$headerRuleIndex], $ruleMatch);
+        preg_match('/^BT \/F1 8\.50 Tf [\d.]+ ([\d.]+) Td/', $operations[$headerRuleIndex + 1], $textMatch);
+        self::assertEqualsWithDelta(9.25, (float) $ruleMatch[1] - (float) $textMatch[1], 0.01);
     }
 
     public function test_transparent_table_keeps_grid_and_black_separator_without_white_fill(): void
@@ -56,6 +70,21 @@ class LabelPdfLayoutTest extends TestCase
         self::assertSame('q 1 0 0 1 0 29.08 cm', $operations[0]);
         self::assertSame('Q', $operations[array_key_last($operations)]);
         self::assertSame('text operation', $operations[1]);
+    }
+
+    public function test_helvetica_metrics_keep_justified_uppercase_lines_inside_the_label_width(): void
+    {
+        $service = (new ReflectionClass(LabelPdfGeneratorService::class))->newInstanceWithoutConstructor();
+        $reflection = new ReflectionClass(LabelPdfGeneratorService::class);
+        $estimate = $reflection->getMethod('estimateTextWidth');
+        $wrap = $reflection->getMethod('wrapText');
+        $allergens = 'ALÉRGICOS: CONTÉM DERIVADOS DE LEITE, OVOS, TRIGO E DERIVADOS DE SOJA. PODE CONTER AMÊNDOA, AVELÃS, CASTANHA-DE-CAJU, CASTANHA-DO-PARÁ, MACADÂMIAS, NOZES, PECÃS E PISTACHES. CONTÉM LACTOSE. CONTÉM GLÚTEN.';
+
+        $lines = $wrap->invoke($service, $allergens, 255.0, 8.5, true);
+
+        foreach ($lines as $line) {
+            self::assertLessThanOrEqual(255.0, $estimate->invoke($service, $line, 8.5, true));
+        }
     }
 
     /**
