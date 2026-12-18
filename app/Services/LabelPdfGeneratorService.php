@@ -68,6 +68,7 @@ class LabelPdfGeneratorService
         $baseLabel = ($payload['yield']['unit'] ?? 'g') === 'ml' ? '100 ml' : '100 g';
         $portionValue = $payload['portion']['value'] ?? '—';
         $portionUnit = $payload['portion']['unit'] ?? '';
+        $portionColumnLabel = trim("{$portionValue} {$portionUnit}");
         $household = $payload['portion']['household_measure'] ?? null;
         $portionDisplay = $household !== null && trim((string) $household) !== ''
             ? "{$portionValue} {$portionUnit} ({$household})"
@@ -97,6 +98,7 @@ class LabelPdfGeneratorService
                 $rows,
                 $baseLabel,
                 $portionDisplay,
+                $portionColumnLabel,
                 $servingsText,
                 $margin,
                 $y,
@@ -183,11 +185,16 @@ class LabelPdfGeneratorService
         // 6. Aviso de rascunho se não apto à rotulagem
         if (! ($payload['is_label_ready'] ?? false)) {
             $warnSize = max(5.5, $baseFontSize - 2.5);
-            $y = max($margin + 4.0, $y - 4.0);
+            $y -= 4.0;
             $ops[] = '0.75 0.12 0.12 rg';
             $ops[] = $this->drawCenteredText('RASCUNHO TÉCNICO — NÃO APTO À ROTULAGEM DEFINITIVA', $pageW / 2, $y, $warnSize, true);
             $ops[] = '0 0 0 rg';
+            $y -= ($warnSize + 4.0);
         }
+
+        // A altura configurada funciona como mínimo: amplia a página quando
+        // necessário para manter o conteúdo e o rodapé dentro da área imprimível.
+        [$pageH, $ops] = $this->fitPageHeightToContent($pageH, $y, $margin, $ops);
 
         $stream = implode("\n", $ops);
         $binary = $this->assemblePdf($pageW, $pageH, $stream);
@@ -388,6 +395,7 @@ class LabelPdfGeneratorService
         array $rows,
         string $baseLabel,
         string $portionDisplay,
+        string $portionColumnLabel,
         string $servingsText,
         float $x,
         float $topY,
@@ -398,7 +406,7 @@ class LabelPdfGeneratorService
         $tableOpsStart = count($ops);
         $fontSize = max(5.5, min(9.5, $baseFontSize - 1.5));
         $pad = 4.5;
-        $headerSize = min(16.0, $fontSize + 5.0);
+        $headerSize = min(20.0, max(16.0, $fontSize + 10.0));
         $rowHeight = max(14.0, $fontSize + 6.0);
 
         $labelWidth = $width * 0.54;
@@ -437,7 +445,7 @@ class LabelPdfGeneratorService
         $headerTop = $y;
         $headerBaseline = $y - ($fontSize + 4.0);
         $ops[] = $this->drawCenteredText($baseLabel, $centers[1], $headerBaseline, $fontSize + 1.0, true);
-        $ops[] = $this->drawCenteredText('Porção', $centers[2], $headerBaseline, $fontSize + 1.0, true);
+        $ops[] = $this->drawCenteredText($portionColumnLabel, $centers[2], $headerBaseline, $fontSize + 1.0, true);
         $ops[] = $this->drawCenteredText('%VD*', $centers[3], $headerBaseline, $fontSize + 1.0, true);
         $y = $headerBaseline - 4.0;
         $headerBottom = $y;
@@ -767,6 +775,23 @@ class LabelPdfGeneratorService
         $trimmed = trim((string) $value);
 
         return $trimmed === '' ? '' : $prefix.$trimmed;
+    }
+
+    /**
+     * @param  list<string>  $ops
+     * @return array{float, list<string>}
+     */
+    private function fitPageHeightToContent(float $pageHeight, float $contentBottom, float $margin, array $ops): array
+    {
+        $overflow = max(0.0, $margin - $contentBottom);
+        if ($overflow <= 0.0) {
+            return [$pageHeight, $ops];
+        }
+
+        array_unshift($ops, sprintf('q 1 0 0 1 0 %.2F cm', $overflow));
+        $ops[] = 'Q';
+
+        return [round($pageHeight + $overflow, 2), $ops];
     }
 
     private function assemblePdf(float $pageW, float $pageH, string $stream): string

@@ -311,7 +311,7 @@ class RegulatoryNutrientResolutionTest extends TestCase
         $this->assertStringNotContainsString('VD n', $pdfContent);
         $this->assertStringNotContainsString('(**)', $pdfContent);
         $this->assertStringContainsString('Por', $pdfContent);
-        $this->assertStringContainsString(': 4)', $pdfContent);
+        $this->assertStringContainsString('embalagem: 4', $pdfContent);
         $this->assertStringContainsString('(0,0)', $pdfContent);
 
         // 8. Segunda receita usando o mesmo alimento TACO recebe sugestão opt-in da resolução autorizada!
