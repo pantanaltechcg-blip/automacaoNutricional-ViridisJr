@@ -17,13 +17,24 @@ export async function init() {
     const tableEl = document.querySelector('[data-nutrition-table]');
 
     const previewName = document.querySelector('[data-preview-product-name]');
+    const previewSaleDenomination = document.querySelector('[data-preview-sale-denomination]');
     const previewIngs = document.querySelector('[data-preview-ingredients]');
     const previewAllergens = document.querySelector('[data-preview-allergens]');
     const previewFooter = document.querySelector('[data-preview-footer]');
+    const previewLegalName = document.querySelector('[data-preview-legal-name]');
+    const previewTaxpayerDocument = document.querySelector('[data-preview-taxpayer-document]');
+    const previewBusinessAddress = document.querySelector('[data-preview-business-address]');
+    const previewConservation = document.querySelector('[data-preview-conservation]');
 
     const productNameEl = document.getElementById('label-product-name');
+    const saleDenominationEl = document.getElementById('label-sale-denomination');
     const ingredientsEl = document.getElementById('label-ingredients-list');
     const allergensEl = document.getElementById('label-allergens-notice');
+    const legalNameEl = document.getElementById('label-legal-name');
+    const taxpayerDocumentEl = document.getElementById('label-taxpayer-document');
+    const businessAddressEl = document.getElementById('label-business-address');
+    const conservationInstructionsEl = document.getElementById('label-conservation-instructions');
+    const transparentNutritionTableEl = document.getElementById('label-transparent-nutrition-table');
     const servingsEl = document.getElementById('label-servings-text');
     const netWeightEl = document.getElementById('label-net-weight');
     const batchEl = document.getElementById('label-batch-code');
@@ -57,8 +68,14 @@ export async function init() {
     function readFormPayload() {
         return {
             product_name: String(productNameEl?.value ?? '').trim(),
+            sale_denomination: String(saleDenominationEl?.value ?? '').trim(),
             ingredients_list: String(ingredientsEl?.value ?? '').trim(),
             allergens_notice: String(allergensEl?.value ?? '').trim(),
+            legal_name: String(legalNameEl?.value ?? '').trim(),
+            taxpayer_document: String(taxpayerDocumentEl?.value ?? '').trim(),
+            business_address: String(businessAddressEl?.value ?? '').trim(),
+            conservation_instructions: String(conservationInstructionsEl?.value ?? '').trim(),
+            transparent_nutrition_table: Boolean(transparentNutritionTableEl?.checked),
             servings_per_package_text: String(servingsEl?.value ?? '').trim(),
             net_weight_label: String(netWeightEl?.value ?? '').trim(),
             batch_code: String(batchEl?.value ?? '').trim(),
@@ -100,12 +117,37 @@ export async function init() {
         if (previewName) {
             previewName.textContent = cfg.product_name || '—';
         }
+        if (previewSaleDenomination) {
+            previewSaleDenomination.textContent = cfg.sale_denomination ? `Denominação de venda: ${cfg.sale_denomination}` : '';
+            previewSaleDenomination.classList.toggle('hidden', cfg.sale_denomination === '');
+        }
         if (previewIngs) {
-            previewIngs.textContent = cfg.ingredients_list || '—';
+            previewIngs.replaceChildren();
+            previewIngs.classList.toggle('hidden', cfg.ingredients_list === '');
+            if (cfg.ingredients_list) {
+                const heading = document.createElement('strong');
+                heading.className = 'text-rn-ink';
+                heading.textContent = 'INGREDIENTES: ';
+                previewIngs.append(heading, document.createTextNode(cfg.ingredients_list));
+            }
         }
         if (previewAllergens) {
             previewAllergens.textContent = cfg.allergens_notice.toUpperCase();
             previewAllergens.classList.toggle('hidden', cfg.allergens_notice === '');
+        }
+        const updateOptionalLine = (element, label, value) => {
+            if (!element) {
+                return;
+            }
+            element.textContent = value ? `${label}: ${value}` : '';
+            element.classList.toggle('hidden', value === '');
+        };
+        updateOptionalLine(previewLegalName, 'Razão social', cfg.legal_name);
+        updateOptionalLine(previewTaxpayerDocument, 'CPF/CNPJ', cfg.taxpayer_document);
+        updateOptionalLine(previewBusinessAddress, 'Endereço', cfg.business_address);
+        updateOptionalLine(previewConservation, 'Conservação', cfg.conservation_instructions);
+        if (tableEl) {
+            tableEl.style.backgroundColor = cfg.transparent_nutrition_table ? 'transparent' : '#fff';
         }
         if (servingsHint) {
             servingsHint.classList.toggle('hidden', cfg.servings_per_package_text !== '');
@@ -123,7 +165,7 @@ export async function init() {
                 cfg.net_weight_label || null,
                 cfg.manufacturer_contact || null,
             ].filter(Boolean);
-            previewFooter.textContent = parts.length > 0 ? parts.join(' · ') : 'Informe lote, validade, peso líquido e contato ao lado';
+            previewFooter.textContent = parts.length > 0 ? parts.join(' · ') : 'Lote, validade, peso líquido e contato são opcionais.';
         }
     }
 
@@ -219,7 +261,9 @@ export async function init() {
     }
 
     [
-        productNameEl, ingredientsEl, allergensEl, servingsEl, netWeightEl,
+        productNameEl, saleDenominationEl, ingredientsEl, allergensEl, legalNameEl,
+        taxpayerDocumentEl, businessAddressEl, conservationInstructionsEl,
+        transparentNutritionTableEl, servingsEl, netWeightEl,
         batchEl, expiryEl, contactEl, layoutEl, fontSizeEl, widthEl, heightEl, fileNameEl,
     ].forEach((el) => {
         if (el) {

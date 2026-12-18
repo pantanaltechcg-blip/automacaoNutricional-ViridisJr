@@ -23,8 +23,14 @@ class UpsertLabelConfigurationRequest extends FormRequest
     {
         return [
             'product_name' => ['required', 'string', 'max:255'],
+            'sale_denomination' => ['nullable', 'string', 'max:255'],
             'ingredients_list' => ['nullable', 'string', 'max:4000'],
             'allergens_notice' => ['nullable', 'string', 'max:1000'],
+            'legal_name' => ['nullable', 'string', 'max:255'],
+            'taxpayer_document' => ['nullable', 'string', 'max:32'],
+            'business_address' => ['nullable', 'string', 'max:1000'],
+            'conservation_instructions' => ['nullable', 'string', 'max:1000'],
+            'transparent_nutrition_table' => ['sometimes', 'boolean'],
             'batch_code' => ['nullable', 'string', 'max:120'],
             'expiry_date' => ['nullable', 'string', 'max:120'],
             'net_weight_label' => ['nullable', 'string', 'max:120'],

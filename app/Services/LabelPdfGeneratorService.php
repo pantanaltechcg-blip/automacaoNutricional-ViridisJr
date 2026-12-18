@@ -49,30 +49,21 @@ class LabelPdfGeneratorService
         }
         $y -= 3.0;
 
-        // 2. Lista de ingredientes
-        $ingredientsText = trim((string) ($config['ingredients_list'] ?? ''));
-        if ($ingredientsText !== '') {
-            $bodySize = max(6.0, $baseFontSize - 1.5);
-            $fullIng = 'Ingredientes: '.$ingredientsText;
-            foreach ($this->wrapText($fullIng, $contentW, $bodySize, false) as $line) {
-                $ops[] = $this->drawText($line, $margin, $y, $bodySize, false);
-                $y -= ($bodySize + 2.0);
-            }
-            $y -= 2.0;
+        $saleDenomination = trim((string) ($config['sale_denomination'] ?? ''));
+        if ($saleDenomination !== '') {
+            $metaSize = max(5.5, $baseFontSize - 2.0);
+            $y = $this->drawLabeledParagraph(
+                $ops,
+                'Denominação de venda',
+                $saleDenomination,
+                $margin,
+                $y,
+                $contentW,
+                $metaSize,
+            );
         }
 
-        // 3. Alergênicos (negrito maiúsculo conforme RDC 727/2022)
-        $allergensText = trim((string) ($config['allergens_notice'] ?? ''));
-        if ($allergensText !== '') {
-            $allergenSize = max(6.0, $baseFontSize - 1.5);
-            foreach ($this->wrapText(mb_strtoupper($allergensText), $contentW, $allergenSize, true) as $line) {
-                $ops[] = $this->drawText($line, $margin, $y, $allergenSize, true);
-                $y -= ($allergenSize + 2.0);
-            }
-            $y -= 3.0;
-        }
-
-        // 4. Tabela Nutricional (Vertical / Horizontal / Linear)
+        // Tabela nutricional primeiro, como no modelo aprovado pela equipe.
         $rows = $this->extractTableRows($payload);
         $baseLabel = ($payload['yield']['unit'] ?? 'g') === 'ml' ? '100 ml' : '100 g';
         $portionValue = $payload['portion']['value'] ?? '—';
@@ -88,14 +79,78 @@ class LabelPdfGeneratorService
 
         $layout = (string) ($config['layout_model'] ?? 'VERTICAL');
         if ($layout === 'LINEAR') {
-            $y = $this->drawLinearNutritionBlock($ops, $rows, $baseLabel, $portionDisplay, $servingsText, $margin, $y, $contentW, $baseFontSize);
+            $y = $this->drawLinearNutritionBlock(
+                $ops,
+                $rows,
+                $baseLabel,
+                $portionDisplay,
+                $servingsText,
+                $margin,
+                $y,
+                $contentW,
+                $baseFontSize,
+                (bool) ($config['transparent_nutrition_table'] ?? false),
+            );
         } else {
-            $y = $this->drawVerticalNutritionTable($ops, $rows, $baseLabel, $portionDisplay, $servingsText, $margin, $y, $contentW, $baseFontSize);
+            $y = $this->drawReferenceStyleNutritionTable(
+                $ops,
+                $rows,
+                $baseLabel,
+                $portionDisplay,
+                $servingsText,
+                $margin,
+                $y,
+                $contentW,
+                $baseFontSize,
+                (bool) ($config['transparent_nutrition_table'] ?? false),
+            );
         }
 
-        $y -= 6.0;
+        $y -= 7.0;
 
-        // 5. Metadados do rodapé (Lote · Validade · Peso líquido · Contato)
+        $bodySize = max(6.0, $baseFontSize - 1.5);
+        $ingredientsText = trim((string) ($config['ingredients_list'] ?? ''));
+        if ($ingredientsText !== '') {
+            $y = $this->drawLabeledParagraph(
+                $ops,
+                'Ingredientes',
+                $ingredientsText,
+                $margin,
+                $y,
+                $contentW,
+                $bodySize,
+            );
+            $y -= 2.0;
+        }
+
+        $allergensText = trim((string) ($config['allergens_notice'] ?? ''));
+        if ($allergensText !== '') {
+            $allergenSize = max(6.0, $baseFontSize - 1.5);
+            $y = $this->drawJustifiedParagraph(
+                $ops,
+                mb_strtoupper($allergensText),
+                $margin,
+                $y,
+                $contentW,
+                $allergenSize,
+                true,
+            );
+            $y -= 3.0;
+        }
+
+        $metaSize = max(5.5, $baseFontSize - 2.0);
+        foreach ([
+            ['Razão social', $config['legal_name'] ?? ''],
+            ['CPF/CNPJ', $config['taxpayer_document'] ?? ''],
+            ['Endereço', $config['business_address'] ?? ''],
+        ] as [$label, $value]) {
+            $value = trim((string) $value);
+            if ($value !== '') {
+                $y = $this->drawLabeledParagraph($ops, $label, $value, $margin, $y, $contentW, $metaSize);
+            }
+        }
+
+        // Dados de lote, validade, peso e contato permanecem agrupados no rodapé.
         $metaParts = array_values(array_filter([
             $this->prefixed('Lote: ', $config['batch_code'] ?? ''),
             $this->prefixed('Validade: ', $config['expiry_date'] ?? ''),
@@ -104,12 +159,25 @@ class LabelPdfGeneratorService
         ], static fn (string $v): bool => $v !== ''));
 
         if ($metaParts !== []) {
-            $metaSize = max(5.5, $baseFontSize - 2.0);
             $y -= ($metaSize + 4.0);
             foreach ($this->wrapMetaParts($metaParts, $contentW, $metaSize) as $line) {
                 $ops[] = $this->drawCenteredText($line, $pageW / 2, $y, $metaSize, false);
                 $y -= ($metaSize + 2.0);
             }
+        }
+
+        $conservationInstructions = trim((string) ($config['conservation_instructions'] ?? ''));
+        if ($conservationInstructions !== '') {
+            $y -= 1.0;
+            $y = $this->drawLabeledParagraph(
+                $ops,
+                'Conservação',
+                $conservationInstructions,
+                $margin,
+                $y,
+                $contentW,
+                $metaSize,
+            );
         }
 
         // 6. Aviso de rascunho se não apto à rotulagem
@@ -227,7 +295,9 @@ class LabelPdfGeneratorService
         float $topY,
         float $width,
         float $baseFontSize,
+        bool $transparentBackground,
     ): float {
+        $tableOpsStart = count($ops);
         $fontSize = max(5.5, min(9.5, $baseFontSize - 1.5));
         $headerSize = $fontSize + 1.0;
         $rowH = $fontSize + 4.5;
@@ -295,6 +365,10 @@ class LabelPdfGeneratorService
         $tableBottom = $y - 1.5;
         $ops[] = sprintf('1.2 w %.2F %.2F %.2F %.2F re S', $x, $tableBottom, $width, $tableTop - $tableBottom);
 
+        if (! $transparentBackground) {
+            array_splice($ops, $tableOpsStart, 0, [$this->drawWhiteBackground($x, $tableBottom, $width, $tableTop - $tableBottom)]);
+        }
+
         return $tableBottom;
     }
 
@@ -302,6 +376,112 @@ class LabelPdfGeneratorService
      * @param  list<string>  $ops
      * @param  list<array{label: string, base: string, portion: string, vd: string, indent: bool}>  $rows
      */
+    /**
+     * Draws the compact, boxed table shown in the supplied label reference.
+     * The data values remain sourced exclusively from the declared calculation.
+     *
+     * @param  list<string>  $ops
+     * @param  list<array{label: string, base: string, portion: string, vd: string, indent: bool}>  $rows
+     */
+    private function drawReferenceStyleNutritionTable(
+        array &$ops,
+        array $rows,
+        string $baseLabel,
+        string $portionDisplay,
+        string $servingsText,
+        float $x,
+        float $topY,
+        float $width,
+        float $baseFontSize,
+        bool $transparentBackground,
+    ): float {
+        $tableOpsStart = count($ops);
+        $fontSize = max(5.5, min(9.5, $baseFontSize - 1.5));
+        $pad = 4.5;
+        $headerSize = min(16.0, $fontSize + 5.0);
+        $rowHeight = max(14.0, $fontSize + 6.0);
+
+        $labelWidth = $width * 0.54;
+        $valueWidth = ($width - $labelWidth) / 3;
+        $dividers = [
+            $x + $labelWidth,
+            $x + $labelWidth + $valueWidth,
+            $x + $labelWidth + ($valueWidth * 2),
+        ];
+        $centers = [
+            $x + ($labelWidth / 2),
+            $dividers[0] + ($valueWidth / 2),
+            $dividers[1] + ($valueWidth / 2),
+            $dividers[2] + ($valueWidth / 2),
+        ];
+
+        $y = $topY - ($headerSize + 3.0);
+        $ops[] = $this->drawCenteredText('INFORMAÇÃO NUTRICIONAL', $x + ($width / 2), $y, $headerSize, true);
+        $y -= 4.0;
+        $ops[] = $this->drawLine($x, $y, $x + $width, $y, 1.3);
+
+        $portionFontSize = max(5.0, $fontSize - 0.3);
+        $portionLine = "Porções por embalagem: {$servingsText}  ·  Porção: {$portionDisplay}";
+        $y -= ($portionFontSize + 3.0);
+        foreach ($this->wrapText($portionLine, $width - ($pad * 2), $portionFontSize, false) as $line) {
+            $ops[] = $this->drawText($line, $x + $pad, $y, $portionFontSize, false);
+            $y -= ($portionFontSize + 1.8);
+        }
+
+        $bandHeight = max(5.0, $fontSize * 0.75);
+        $bandBottom = $y - 1.0 - $bandHeight;
+        $ops[] = $this->drawFilledRect($x, $bandBottom, $width, $bandHeight, 0.0, 0.0, 0.0);
+        $y = $bandBottom - 1.0;
+
+        $tableTop = $topY;
+        $headerTop = $y;
+        $headerBaseline = $y - ($fontSize + 4.0);
+        $ops[] = $this->drawCenteredText($baseLabel, $centers[1], $headerBaseline, $fontSize + 1.0, true);
+        $ops[] = $this->drawCenteredText('Porção', $centers[2], $headerBaseline, $fontSize + 1.0, true);
+        $ops[] = $this->drawCenteredText('%VD*', $centers[3], $headerBaseline, $fontSize + 1.0, true);
+        $y = $headerBaseline - 4.0;
+        $headerBottom = $y;
+        $ops[] = $this->drawLine($x, $headerBottom, $x + $width, $headerBottom, 0.8);
+
+        foreach ($rows as $row) {
+            $baseline = $y - ($rowHeight / 2) + 2.0;
+            $labelX = $x + $pad + ($row['indent'] ? 6.0 : 0.0);
+            $ops[] = $this->drawText($row['label'], $labelX, $baseline, $fontSize, false);
+            $ops[] = $this->drawCenteredText($row['base'], $centers[1], $baseline, $fontSize, false);
+            $ops[] = $this->drawCenteredText($row['portion'], $centers[2], $baseline, $fontSize, false);
+            $ops[] = $this->drawCenteredText($row['vd'], $centers[3], $baseline, $fontSize, false);
+            $y -= $rowHeight;
+            $ops[] = $this->drawLine($x, $y, $x + $width, $y, 0.4);
+        }
+
+        $dataBottom = $y;
+        foreach ($dividers as $dividerX) {
+            $ops[] = $this->drawLine($dividerX, $dataBottom, $dividerX, $headerTop, 0.4);
+        }
+
+        $footSize = max(5.0, $fontSize - 1.2);
+        $y -= ($footSize + 3.5);
+        $footnote = '*Percentual de valores diários fornecidos pela porção.';
+        foreach ($this->wrapText($footnote, $width - ($pad * 2), $footSize, false) as $line) {
+            $ops[] = $this->drawText($line, $x + $pad, $y, $footSize, false);
+            $y -= ($footSize + 1.6);
+        }
+
+        $tableBottom = $y - 2.0;
+        $ops[] = sprintf('1.2 w %.2F %.2F %.2F %.2F re S', $x, $tableBottom, $width, $tableTop - $tableBottom);
+
+        if (! $transparentBackground) {
+            array_splice($ops, $tableOpsStart, 0, [$this->drawWhiteBackground($x, $tableBottom, $width, $tableTop - $tableBottom)]);
+        }
+
+        return $tableBottom;
+    }
+
+    private function drawFilledRect(float $x, float $y, float $width, float $height, float $red, float $green, float $blue): string
+    {
+        return sprintf('q %.2F %.2F %.2F rg %.2F %.2F %.2F %.2F re f Q', $red, $green, $blue, $x, $y, $width, $height);
+    }
+
     private function drawLinearNutritionBlock(
         array &$ops,
         array $rows,
@@ -312,7 +492,9 @@ class LabelPdfGeneratorService
         float $topY,
         float $width,
         float $baseFontSize,
+        bool $transparentBackground,
     ): float {
+        $tableOpsStart = count($ops);
         $fontSize = max(5.5, min(9.0, $baseFontSize - 1.5));
         $pad = 4.0;
         $y = $topY - ($fontSize + 3.0);
@@ -333,7 +515,103 @@ class LabelPdfGeneratorService
         $bottom = $y - 2.0;
         $ops[] = sprintf('1.0 w %.2F %.2F %.2F %.2F re S', $x, $bottom, $width, $topY - $bottom);
 
+        if (! $transparentBackground) {
+            array_splice($ops, $tableOpsStart, 0, [$this->drawWhiteBackground($x, $bottom, $width, $topY - $bottom)]);
+        }
+
         return $bottom;
+    }
+
+    private function drawWhiteBackground(float $x, float $y, float $width, float $height): string
+    {
+        return sprintf('q 1 1 1 rg %.2F %.2F %.2F %.2F re f Q', $x, $y, $width, $height);
+    }
+
+    /**
+     * @param  list<string>  $ops
+     */
+    private function drawLabeledParagraph(
+        array &$ops,
+        string $label,
+        string $text,
+        float $x,
+        float $topY,
+        float $width,
+        float $size,
+        bool $boldText = false,
+    ): float {
+        $label = mb_strtoupper($label).':';
+        $labelWidth = $this->estimateTextWidth($label.' ', $size, true);
+        $bodyLines = $this->wrapTextWithFirstLineWidth(
+            $text,
+            max(1.0, $width - $labelWidth),
+            $width,
+            $size,
+            $boldText,
+        );
+        $lineHeight = $size + 2.0;
+        $y = $topY;
+
+        $ops[] = $this->drawText($label, $x, $y, $size, true);
+        $firstLine = array_shift($bodyLines) ?? '';
+        if ($firstLine !== '') {
+            $bodyX = $x + $labelWidth;
+            $bodyWidth = $width - $labelWidth;
+            $ops[] = $bodyLines === []
+                ? $this->drawText($firstLine, $bodyX, $y, $size, $boldText)
+                : $this->drawJustifiedText($firstLine, $bodyX, $y, $bodyWidth, $size, $boldText);
+        }
+        $y -= $lineHeight;
+
+        foreach ($bodyLines as $index => $line) {
+            $isLastLine = $index === array_key_last($bodyLines);
+            $ops[] = $isLastLine
+                ? $this->drawText($line, $x, $y, $size, $boldText)
+                : $this->drawJustifiedText($line, $x, $y, $width, $size, $boldText);
+            $y -= $lineHeight;
+        }
+
+        return $y - 1.0;
+    }
+
+    /**
+     * @param  list<string>  $ops
+     */
+    private function drawJustifiedParagraph(
+        array &$ops,
+        string $text,
+        float $x,
+        float $topY,
+        float $width,
+        float $size,
+        bool $bold,
+    ): float {
+        $lines = $this->wrapText($text, $width, $size, $bold);
+        $lineHeight = $size + 2.0;
+        $y = $topY;
+
+        foreach ($lines as $index => $line) {
+            $ops[] = $index === array_key_last($lines)
+                ? $this->drawText($line, $x, $y, $size, $bold)
+                : $this->drawJustifiedText($line, $x, $y, $width, $size, $bold);
+            $y -= $lineHeight;
+        }
+
+        return $y - 1.0;
+    }
+
+    private function drawJustifiedText(string $text, float $x, float $y, float $width, float $size, bool $bold): string
+    {
+        $spaceCount = substr_count($text, ' ');
+        if ($spaceCount === 0) {
+            return $this->drawText($text, $x, $y, $size, $bold);
+        }
+
+        $extraSpacing = max(0.0, ($width - $this->estimateTextWidth($text, $size, $bold)) / $spaceCount);
+        $font = $bold ? 'F2' : 'F1';
+        $encoded = $this->encodePdfText($text);
+
+        return sprintf('BT /%s %.2F Tf %.3F Tw %.2F %.2F Td (%s) Tj 0 Tw ET', $font, $size, $extraSpacing, $x, $y, $encoded);
     }
 
     private function drawLine(float $x1, float $y1, float $x2, float $y2, float $lineWidth): string
@@ -420,6 +698,51 @@ class LabelPdfGeneratorService
         }
 
         return $lines === [] ? [''] : $lines;
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function wrapTextWithFirstLineWidth(
+        string $text,
+        float $firstLineWidth,
+        float $maxWidth,
+        float $size,
+        bool $bold,
+    ): array {
+        $words = preg_split('/\s+/u', trim($text)) ?: [];
+        $lines = [];
+        $current = '';
+        $currentWidth = $firstLineWidth;
+        $isFirstLine = true;
+
+        foreach ($words as $word) {
+            $candidate = $current === '' ? $word : "{$current} {$word}";
+            if ($this->estimateTextWidth($candidate, $size, $bold) <= $currentWidth) {
+                $current = $candidate;
+
+                continue;
+            }
+
+            if ($current !== '') {
+                $lines[] = $current;
+                $current = '';
+                $isFirstLine = false;
+                $currentWidth = $maxWidth;
+            } elseif ($isFirstLine) {
+                $lines[] = '';
+                $isFirstLine = false;
+                $currentWidth = $maxWidth;
+            }
+
+            $current = $word;
+        }
+
+        if ($current !== '') {
+            $lines[] = $current;
+        }
+
+        return $lines;
     }
 
     private function estimateTextWidth(string $text, float $size, bool $bold): float
