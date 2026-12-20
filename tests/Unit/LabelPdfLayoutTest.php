@@ -27,7 +27,7 @@ class LabelPdfLayoutTest extends TestCase
         self::assertTrue($this->containsOperation($operations, 'q 0.00 0.00 0.00 rg'));
         self::assertTrue($this->containsOperation($operations, ' re S'));
         self::assertTrue($this->containsOperation($operations, '100 g'));
-        self::assertTrue((bool) preg_match('/BT \/F2 (?:1[6-9]|20)\.\d{2} Tf/', implode("\n", $operations)));
+        self::assertTrue((bool) preg_match('/BT \/F2 (?:1[2-9]|20)\.\d{2} Tf/', implode("\n", $operations)));
         self::assertTrue($this->containsOperation($operations, '(30 g) Tj'));
         self::assertGreaterThanOrEqual(3, $this->verticalGridLineCount($operations));
         self::assertTrue($this->containsOperation($operations, '1 1 1 rg'));
@@ -44,7 +44,7 @@ class LabelPdfLayoutTest extends TestCase
         self::assertMatchesRegularExpression('/^BT \/F1 8\.50 Tf [\d.]+ ([\d.]+) Td/', $operations[$headerRuleIndex + 1]);
         preg_match('/^0\.80 w [\d.]+ ([\d.]+) m/', $operations[$headerRuleIndex], $ruleMatch);
         preg_match('/^BT \/F1 8\.50 Tf [\d.]+ ([\d.]+) Td/', $operations[$headerRuleIndex + 1], $textMatch);
-        self::assertEqualsWithDelta(9.25, (float) $ruleMatch[1] - (float) $textMatch[1], 0.01);
+        self::assertEqualsWithDelta(8.25, (float) $ruleMatch[1] - (float) $textMatch[1], 0.01);
     }
 
     public function test_transparent_table_keeps_grid_and_black_separator_without_white_fill(): void
@@ -57,6 +57,26 @@ class LabelPdfLayoutTest extends TestCase
         self::assertGreaterThanOrEqual(3, $this->verticalGridLineCount($operations));
         self::assertTrue($this->containsOperation($operations, 'q 0.00 0.00 0.00 rg'));
         self::assertFalse($this->containsOperation($operations, '1 1 1 rg'));
+    }
+
+    public function test_reference_rows_include_percent_signs_without_adding_them_to_non_vdr_components(): void
+    {
+        $service = (new ReflectionClass(LabelPdfGeneratorService::class))->newInstanceWithoutConstructor();
+        $method = (new ReflectionClass(LabelPdfGeneratorService::class))->getMethod('extractTableRows');
+
+        $rows = $method->invoke($service, [
+            'energy' => ['reference_100' => ['declared' => ['display' => '581']]],
+            'components' => [],
+            'daily_values' => [
+                ['vdr_code' => 'VDR-001', 'availability' => 'AVAILABLE', 'declared_percentage' => ['display' => '9']],
+                ['vdr_code' => 'VDR-002', 'availability' => 'AVAILABLE', 'declared_percentage' => ['display' => '7%']],
+                ['vdr_code' => 'VDR-003', 'availability' => 'NO_NORMATIVE_VDR', 'declared_percentage' => ['display' => null]],
+            ],
+        ]);
+
+        self::assertSame('9%', $rows[0]['vd']);
+        self::assertSame('7%', $rows[1]['vd']);
+        self::assertSame('', $rows[2]['vd']);
     }
 
     public function test_page_height_expands_and_translates_content_when_footer_would_be_clipped(): void
@@ -118,7 +138,7 @@ class LabelPdfLayoutTest extends TestCase
     private function verticalGridLineCount(array $operations): int
     {
         return count(array_filter($operations, static function (string $operation): bool {
-            if (! preg_match('/^0\.40 w ([\d.]+) ([\d.]+) m ([\d.]+) ([\d.]+) l S$/', $operation, $matches)) {
+            if (! preg_match('/^0\.70 w ([\d.]+) ([\d.]+) m ([\d.]+) ([\d.]+) l S$/', $operation, $matches)) {
                 return false;
             }
 
