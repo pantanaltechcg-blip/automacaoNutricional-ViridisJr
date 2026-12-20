@@ -40,30 +40,8 @@ class LabelPdfGeneratorService
         $ops = [];
         $y = $pageH - $margin;
 
-        // 1. Nome do produto
-        $titleSize = min($baseFontSize + 3.0, 16.0);
-        $y -= $titleSize;
-        foreach ($this->wrapText((string) $config['product_name'], $contentW, $titleSize, true) as $line) {
-            $ops[] = $this->drawCenteredText($line, $pageW / 2, $y, $titleSize, true);
-            $y -= ($titleSize + 2.5);
-        }
-        $y -= 3.0;
-
         $saleDenomination = trim((string) ($config['sale_denomination'] ?? ''));
-        if ($saleDenomination !== '') {
-            $metaSize = max(5.5, $baseFontSize - 2.0);
-            $y = $this->drawLabeledParagraph(
-                $ops,
-                'Denominação de venda',
-                $saleDenomination,
-                $margin,
-                $y,
-                $contentW,
-                $metaSize,
-            );
-        }
-
-        // Tabela nutricional primeiro, como no modelo aprovado pela equipe.
+        // O modelo de referência começa diretamente pela tabela nutricional.
         $rows = $this->extractTableRows($payload);
         $baseLabel = ($payload['yield']['unit'] ?? 'g') === 'ml' ? '100 ml' : '100 g';
         $portionValue = $payload['portion']['value'] ?? '—';
@@ -111,6 +89,18 @@ class LabelPdfGeneratorService
         $y -= 14.0;
 
         $bodySize = max(6.0, $baseFontSize - 1.5);
+        if ($saleDenomination !== '') {
+            $y = $this->drawLabeledParagraph(
+                $ops,
+                'Denominação de venda',
+                $saleDenomination,
+                $margin,
+                $y,
+                $contentW,
+                max(5.5, $baseFontSize - 2.0),
+            );
+        }
+
         $ingredientsText = trim((string) ($config['ingredients_list'] ?? ''));
         if ($ingredientsText !== '') {
             $y = $this->drawLabeledParagraph(
@@ -152,18 +142,25 @@ class LabelPdfGeneratorService
             }
         }
 
-        // Dados de lote, validade, peso e contato permanecem agrupados no rodapé.
+        // O peso líquido ganha destaque; lote, validade e contato ficam na linha seguinte.
+        $netWeight = trim((string) ($config['net_weight_label'] ?? ''));
+        if ($netWeight !== '') {
+            $y -= ($metaSize + 2.0);
+            $netWeight = preg_replace('/^peso\s+l[ií]quido\s*:\s*/iu', '', $netWeight) ?? $netWeight;
+            $ops[] = $this->drawText('PESO LÍQUIDO: '.$netWeight, $margin, $y, $metaSize + 0.5, true);
+            $y -= ($metaSize + 2.0);
+        }
+
         $metaParts = array_values(array_filter([
             $this->prefixed('Lote: ', $config['batch_code'] ?? ''),
             $this->prefixed('Validade: ', $config['expiry_date'] ?? ''),
-            trim((string) ($config['net_weight_label'] ?? '')),
-            trim((string) ($config['manufacturer_contact'] ?? '')),
+            $this->prefixed('SAC: ', $config['manufacturer_contact'] ?? ''),
         ], static fn (string $v): bool => $v !== ''));
 
         if ($metaParts !== []) {
-            $y -= ($metaSize + 4.0);
+            $y -= 1.0;
             foreach ($this->wrapMetaParts($metaParts, $contentW, $metaSize) as $line) {
-                $ops[] = $this->drawCenteredText($line, $pageW / 2, $y, $metaSize, false);
+                $ops[] = $this->drawText($line, $margin, $y, $metaSize, false);
                 $y -= ($metaSize + 2.0);
             }
         }
@@ -171,15 +168,13 @@ class LabelPdfGeneratorService
         $conservationInstructions = trim((string) ($config['conservation_instructions'] ?? ''));
         if ($conservationInstructions !== '') {
             $y -= 1.0;
-            $y = $this->drawLabeledParagraph(
-                $ops,
-                'Conservação',
-                $conservationInstructions,
-                $margin,
-                $y,
-                $contentW,
-                $metaSize,
-            );
+            $conservationText = preg_match('/^conservar\b/i', $conservationInstructions) === 1
+                ? $conservationInstructions
+                : 'Conservar '.$conservationInstructions;
+            foreach ($this->wrapText($conservationText, $contentW, $metaSize, false) as $line) {
+                $ops[] = $this->drawText($line, $margin, $y, $metaSize, false);
+                $y -= ($metaSize + 2.0);
+            }
         }
 
         // 6. Aviso de rascunho se não apto à rotulagem
@@ -239,7 +234,13 @@ class LabelPdfGeneratorService
             }
             $display = $dv['declared_percentage']['display'] ?? null;
 
-            return $display === null ? '—' : "{$display}";
+            if ($display === null || trim((string) $display) === '') {
+                return '—';
+            }
+
+            $display = trim((string) $display);
+
+            return str_ends_with($display, '%') ? $display : "{$display}%";
         };
 
         $formatNum = static fn (mixed $val): string => $val === null
@@ -408,8 +409,8 @@ class LabelPdfGeneratorService
         $pad = 4.5;
         $heading = 'INFORMAÇÃO NUTRICIONAL';
         $headingWidthAtOnePoint = $this->estimateTextWidth($heading, 1.0, true);
-        $headerSize = min(20.0, $fontSize + 10.0, ($width * 0.94) / $headingWidthAtOnePoint);
-        $rowHeight = max(14.0, $fontSize + 6.0);
+        $headerSize = min(20.0, $fontSize + 10.0, ($width * 0.68) / $headingWidthAtOnePoint);
+        $rowHeight = max(12.5, $fontSize + 4.0);
 
         $labelWidth = $width * 0.54;
         $valueWidth = ($width - $labelWidth) / 3;
@@ -431,7 +432,7 @@ class LabelPdfGeneratorService
         $ops[] = $this->drawLine($x, $y, $x + $width, $y, 1.3);
 
         $portionFontSize = max(5.0, $fontSize - 0.3);
-        $portionLine = "Porções por embalagem: {$servingsText}  ·  Porção: {$portionDisplay}";
+        $portionLine = "Porções por embalagem: {$servingsText}  •  Porção: {$portionDisplay}";
         $y -= ($portionFontSize + 3.0);
         foreach ($this->wrapText($portionLine, $width - ($pad * 2), $portionFontSize, false) as $line) {
             $ops[] = $this->drawText($line, $x + $pad, $y, $portionFontSize, false);
@@ -441,11 +442,11 @@ class LabelPdfGeneratorService
         $bandHeight = max(5.0, $fontSize * 0.75);
         $bandBottom = $y - 1.0 - $bandHeight;
         $ops[] = $this->drawFilledRect($x, $bandBottom, $width, $bandHeight, 0.0, 0.0, 0.0);
-        $y = $bandBottom - 1.0;
+        $y = $bandBottom - 2.0;
 
         $tableTop = $topY;
         $headerTop = $y;
-        $headerBaseline = $y - ($fontSize + 4.0);
+        $headerBaseline = $y - ($fontSize + 1.0);
         $ops[] = $this->drawCenteredText($baseLabel, $centers[1], $headerBaseline, $fontSize + 1.0, true);
         $ops[] = $this->drawCenteredText($portionColumnLabel, $centers[2], $headerBaseline, $fontSize + 1.0, true);
         $ops[] = $this->drawCenteredText('%VD*', $centers[3], $headerBaseline, $fontSize + 1.0, true);
@@ -463,12 +464,12 @@ class LabelPdfGeneratorService
             $ops[] = $this->drawCenteredText($row['portion'], $centers[2], $baseline, $fontSize, false);
             $ops[] = $this->drawCenteredText($row['vd'], $centers[3], $baseline, $fontSize, false);
             $y -= $rowHeight;
-            $ops[] = $this->drawLine($x, $y, $x + $width, $y, 0.4);
+            $ops[] = $this->drawLine($x, $y, $x + $width, $y, 0.7);
         }
 
         $dataBottom = $y;
         foreach ($dividers as $dividerX) {
-            $ops[] = $this->drawLine($dividerX, $dataBottom, $dividerX, $headerTop, 0.4);
+            $ops[] = $this->drawLine($dividerX, $dataBottom, $dividerX, $headerTop, 0.7);
         }
 
         $footSize = max(5.0, $fontSize - 1.2);
@@ -513,7 +514,7 @@ class LabelPdfGeneratorService
 
         $parts = ["INFORMAÇÃO NUTRICIONAL: Porções por embalagem: {$servingsText} · Porção: {$portionDisplay} · Por {$baseLabel} (porção, %VD*):"];
         foreach ($rows as $row) {
-            $vdPart = $row['vd'] !== '' ? ", {$row['vd']}%" : '';
+            $vdPart = $row['vd'] !== '' ? ', '.$row['vd'] : '';
             $parts[] = "{$row['label']} {$row['base']} ({$row['portion']}{$vdPart})";
         }
         $parts[] = '*Percentual de valores diários fornecidos pela porção.';
