@@ -13,13 +13,22 @@ class LabelPdfLayoutTest extends TestCase
     public function test_vertical_nutrition_table_uses_the_reference_grid_and_black_separator(): void
     {
         $operations = [];
-        $rows = [[
-            'label' => 'Proteínas (g)',
-            'base' => '—',
-            'portion' => '—',
-            'vd' => '—',
-            'indent' => false,
-        ]];
+        $rows = [
+            [
+                'label' => 'Valor energético (kcal)',
+                'base' => '581',
+                'portion' => '172',
+                'vd' => '9%',
+                'indent' => 0,
+            ],
+            [
+                'label' => 'Proteínas (g)',
+                'base' => '—',
+                'portion' => '—',
+                'vd' => '—',
+                'indent' => 0,
+            ],
+        ];
 
         [$operations, $bottom] = $this->drawTable($operations, $rows, false);
 
@@ -34,17 +43,49 @@ class LabelPdfLayoutTest extends TestCase
 
         $headerRuleIndex = null;
         foreach ($operations as $index => $operation) {
-            if (preg_match('/^0\.80 w [\d.]+ ([\d.]+) m [\d.]+ \1 l S$/', $operation)) {
+            if (preg_match('/^0\.60 w [\d.]+ ([\d.]+) m [\d.]+ \1 l S$/', $operation)) {
                 $headerRuleIndex = $index;
                 break;
             }
         }
 
-        self::assertNotFalse($headerRuleIndex);
-        self::assertMatchesRegularExpression('/^BT \/F1 8\.50 Tf [\d.]+ ([\d.]+) Td/', $operations[$headerRuleIndex + 1]);
-        preg_match('/^0\.80 w [\d.]+ ([\d.]+) m/', $operations[$headerRuleIndex], $ruleMatch);
-        preg_match('/^BT \/F1 8\.50 Tf [\d.]+ ([\d.]+) Td/', $operations[$headerRuleIndex + 1], $textMatch);
-        self::assertEqualsWithDelta(8.25, (float) $ruleMatch[1] - (float) $textMatch[1], 0.01);
+        self::assertNotNull($headerRuleIndex);
+
+        // A barra preta encosta diretamente no topo das divisórias verticais (sem fresta branca).
+        $blackBarBottom = null;
+        foreach ($operations as $operation) {
+            if (preg_match('/^q 0\.00 0\.00 0\.00 rg [\d.]+ ([\d.]+) [\d.]+ [\d.]+ re f Q$/', $operation, $match)) {
+                $blackBarBottom = (float) $match[1];
+                break;
+            }
+        }
+        self::assertNotNull($blackBarBottom);
+        $verticalTops = [];
+        foreach ($operations as $operation) {
+            if (preg_match('/^0\.60 w ([\d.]+) [\d.]+ m \1 ([\d.]+) l S$/', $operation, $match)) {
+                $verticalTops[] = (float) $match[2];
+            }
+        }
+        self::assertCount(3, $verticalTops);
+        foreach ($verticalTops as $verticalTop) {
+            self::assertEqualsWithDelta($blackBarBottom, $verticalTop, 0.01);
+        }
+
+        // O primeiro 0.60 w horizontal é a linha abaixo do título; o segundo é abaixo do cabeçalho das colunas; o terceiro é após a linha 1.
+        $horizontalRules = [];
+        foreach ($operations as $index => $operation) {
+            if (preg_match('/^0\.60 w [\d.]+ ([\d.]+) m [\d.]+ \1 l S$/', $operation, $match)) {
+                $horizontalRules[] = ['index' => $index, 'y' => (float) $match[1]];
+            }
+        }
+        self::assertGreaterThanOrEqual(3, count($horizontalRules));
+        $columnHeaderRule = $horizontalRules[1];
+        self::assertMatchesRegularExpression('/^BT \/F1 8\.50 Tf [\d.]+ ([\d.]+) Td/', $operations[$columnHeaderRule['index'] + 1]);
+        preg_match('/^BT \/F1 8\.50 Tf [\d.]+ ([\d.]+) Td/', $operations[$columnHeaderRule['index'] + 1], $textMatch);
+        self::assertEqualsWithDelta(9.30, $columnHeaderRule['y'] - (float) $textMatch[1], 0.02);
+
+        // A linha final dos dados (abaixo da última linha) usa traço mais grosso que as divisórias internas.
+        self::assertTrue($this->containsOperation($operations, '1.30 w '));
     }
 
     public function test_transparent_table_keeps_grid_and_black_separator_without_white_fill(): void
@@ -77,6 +118,52 @@ class LabelPdfLayoutTest extends TestCase
         self::assertSame('9%', $rows[0]['vd']);
         self::assertSame('7%', $rows[1]['vd']);
         self::assertSame('', $rows[2]['vd']);
+        self::assertSame(0, $rows[1]['indent']);
+        self::assertSame(1, $rows[2]['indent']);
+        self::assertSame(2, $rows[3]['indent']);
+        self::assertSame(1, $rows[6]['indent']);
+        self::assertSame(1, $rows[7]['indent']);
+    }
+
+    public function test_added_sugars_is_double_indented_relative_to_total_sugars(): void
+    {
+        [$operations] = $this->drawTable([], [
+            ['label' => 'Carboidratos (g)', 'base' => '71', 'portion' => '21', 'vd' => '7%', 'indent' => 0],
+            ['label' => 'Açúcares totais (g)', 'base' => '39', 'portion' => '12', 'vd' => '', 'indent' => 1],
+            ['label' => 'Açúcares adicionados (g)', 'base' => '38', 'portion' => '11', 'vd' => '22%', 'indent' => 2],
+        ], false);
+
+        $positions = [];
+        foreach ($operations as $operation) {
+            if (preg_match('/^BT \/F1 8\.50 Tf ([\d.]+) [\d.]+ Td \((.+)\) Tj ET$/', $operation, $match)) {
+                $positions[$match[2]] = (float) $match[1];
+            }
+        }
+
+        $carbsX = $positions['Carboidratos \\(g\\)'] ?? null;
+        $totalSugarsX = $positions[iconv('UTF-8', 'Windows-1252//TRANSLIT//IGNORE', 'Açúcares totais \\(g\\)')] ?? null;
+        $addedSugarsX = $positions[iconv('UTF-8', 'Windows-1252//TRANSLIT//IGNORE', 'Açúcares adicionados \\(g\\)')] ?? null;
+
+        self::assertNotNull($carbsX);
+        self::assertNotNull($totalSugarsX);
+        self::assertNotNull($addedSugarsX);
+        self::assertGreaterThan($carbsX, $totalSugarsX);
+        self::assertGreaterThan($totalSugarsX, $addedSugarsX);
+        self::assertEqualsWithDelta($totalSugarsX - $carbsX, $addedSugarsX - $totalSugarsX, 0.01);
+    }
+
+    public function test_trans_fat_label_uses_italic_type_as_in_the_reference(): void
+    {
+        [$operations] = $this->drawTable([], [[
+            'label' => 'Gorduras trans (g)',
+            'base' => '0,0',
+            'portion' => '0,0',
+            'vd' => '0%',
+            'indent' => true,
+        ]], false);
+
+        self::assertTrue($this->containsOperation($operations, '/F3'));
+        self::assertTrue($this->containsOperation($operations, '(trans) Tj'));
     }
 
     public function test_page_height_expands_and_translates_content_when_footer_would_be_clipped(): void
@@ -109,7 +196,7 @@ class LabelPdfLayoutTest extends TestCase
 
     /**
      * @param  list<string>  $operations
-     * @param  list<array{label: string, base: string, portion: string, vd: string, indent: bool}>  $rows
+     * @param  list<array{label: string, base: string, portion: string, vd: string, indent: int|bool}>  $rows
      * @return array{list<string>, float}
      */
     private function drawTable(array $operations, array $rows, bool $transparent): array
@@ -138,7 +225,7 @@ class LabelPdfLayoutTest extends TestCase
     private function verticalGridLineCount(array $operations): int
     {
         return count(array_filter($operations, static function (string $operation): bool {
-            if (! preg_match('/^0\.70 w ([\d.]+) ([\d.]+) m ([\d.]+) ([\d.]+) l S$/', $operation, $matches)) {
+            if (! preg_match('/^0\.60 w ([\d.]+) ([\d.]+) m ([\d.]+) ([\d.]+) l S$/', $operation, $matches)) {
                 return false;
             }
 
