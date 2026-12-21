@@ -145,7 +145,7 @@ class LabelPdfGeneratorService
         // O peso líquido ganha destaque; lote, validade e contato ficam na linha seguinte.
         $netWeight = trim((string) ($config['net_weight_label'] ?? ''));
         if ($netWeight !== '') {
-            $y -= ($metaSize + 2.0);
+            $y -= 2.0;
             $netWeight = preg_replace('/^peso\s+l[ií]quido\s*:\s*/iu', '', $netWeight) ?? $netWeight;
             $ops[] = $this->drawText('PESO LÍQUIDO: '.$netWeight, $margin, $y, $metaSize + 0.5, true);
             $y -= ($metaSize + 2.0);
@@ -207,7 +207,7 @@ class LabelPdfGeneratorService
 
     /**
      * @param  array<string, mixed>  $payload
-     * @return list<array{label: string, base: string, portion: string, vd: string, indent: bool}>
+     * @return list<array{label: string, base: string, portion: string, vd: string, indent: int|bool}>
      */
     private function extractTableRows(array $payload): array
     {
@@ -256,20 +256,20 @@ class LabelPdfGeneratorService
                 'base' => $formatNum($energy100),
                 'portion' => $formatNum($energyPortion),
                 'vd' => $formatVd($dailyByVdr['VDR-001'] ?? null),
-                'indent' => false,
+                'indent' => 0,
             ],
         ];
 
         $specs = [
-            ['MAP-002', 'VDR-002', 'Carboidratos (g)', false],
-            ['MAP-003', 'VDR-003', 'Açúcares totais (g)', true],
-            ['MAP-004', 'VDR-004', 'Açúcares adicionados (g)', true],
-            ['MAP-005', 'VDR-005', 'Proteínas (g)', false],
-            ['MAP-006', 'VDR-006', 'Gorduras totais (g)', false],
-            ['MAP-007', 'VDR-007', 'Gorduras saturadas (g)', true],
-            ['MAP-008', 'VDR-008', 'Gorduras trans (g)', true],
-            ['MAP-009', 'VDR-009', 'Fibra alimentar (g)', false],
-            ['MAP-010', 'VDR-010', 'Sódio (mg)', false],
+            ['MAP-002', 'VDR-002', 'Carboidratos (g)', 0],
+            ['MAP-003', 'VDR-003', 'Açúcares totais (g)', 1],
+            ['MAP-004', 'VDR-004', 'Açúcares adicionados (g)', 2],
+            ['MAP-005', 'VDR-005', 'Proteínas (g)', 0],
+            ['MAP-006', 'VDR-006', 'Gorduras totais (g)', 0],
+            ['MAP-007', 'VDR-007', 'Gorduras saturadas (g)', 1],
+            ['MAP-008', 'VDR-008', 'Gorduras trans (g)', 1],
+            ['MAP-009', 'VDR-009', 'Fibra alimentar (g)', 0],
+            ['MAP-010', 'VDR-010', 'Sódio (mg)', 0],
         ];
 
         foreach ($specs as [$mapCode, $vdrCode, $label, $indent]) {
@@ -381,15 +381,11 @@ class LabelPdfGeneratorService
     }
 
     /**
-     * @param  list<string>  $ops
-     * @param  list<array{label: string, base: string, portion: string, vd: string, indent: bool}>  $rows
-     */
-    /**
      * Draws the compact, boxed table shown in the supplied label reference.
      * The data values remain sourced exclusively from the declared calculation.
      *
      * @param  list<string>  $ops
-     * @param  list<array{label: string, base: string, portion: string, vd: string, indent: bool}>  $rows
+     * @param  list<array{label: string, base: string, portion: string, vd: string, indent: int|bool}>  $rows
      */
     private function drawReferenceStyleNutritionTable(
         array &$ops,
@@ -407,81 +403,127 @@ class LabelPdfGeneratorService
         $tableOpsStart = count($ops);
         $fontSize = max(5.5, min(9.5, $baseFontSize - 1.5));
         $pad = 4.5;
+        $indentStep = max(3.5, round($fontSize * 0.52, 2));
+        $capHeight = $fontSize * 0.718;
         $heading = 'INFORMAÇÃO NUTRICIONAL';
         $headingWidthAtOnePoint = $this->estimateTextWidth($heading, 1.0, true);
         $headerSize = min(20.0, $fontSize + 10.0, ($width * 0.68) / $headingWidthAtOnePoint);
-        $rowHeight = max(12.5, $fontSize + 4.0);
+        $headerCap = $headerSize * 0.718;
+        $rowHeight = max(12.4, $fontSize + 4.0);
+        $headerRowHeight = max(13.0, $fontSize + 4.6);
+        $columnHeaderFontSize = $fontSize + 0.5;
+        $columnHeaderCap = $columnHeaderFontSize * 0.718;
+        $innerRuleWidth = 0.6;
+        $outerRuleWidth = 1.2;
+        $dataBottomRuleWidth = 1.3;
 
-        $labelWidth = $width * 0.54;
-        $valueWidth = ($width - $labelWidth) / 3;
+        // Proporções extraídas do modelo de referência (55,3% | 14,35% | 14,35% | 16,0%).
+        $labelWidth = $width * 0.553;
+        $baseColumnWidth = $width * 0.1435;
+        $portionColumnWidth = $width * 0.1435;
+        $vdColumnWidth = $width - $labelWidth - $baseColumnWidth - $portionColumnWidth;
         $dividers = [
             $x + $labelWidth,
-            $x + $labelWidth + $valueWidth,
-            $x + $labelWidth + ($valueWidth * 2),
+            $x + $labelWidth + $baseColumnWidth,
+            $x + $labelWidth + $baseColumnWidth + $portionColumnWidth,
         ];
         $centers = [
             $x + ($labelWidth / 2),
-            $dividers[0] + ($valueWidth / 2),
-            $dividers[1] + ($valueWidth / 2),
-            $dividers[2] + ($valueWidth / 2),
+            $dividers[0] + ($baseColumnWidth / 2),
+            $dividers[1] + ($portionColumnWidth / 2),
+            $dividers[2] + ($vdColumnWidth / 2),
         ];
 
-        $y = $topY - ($headerSize + 3.0);
+        $titleTopPad = max(4.0, round($headerSize * 0.36, 2));
+        $titleBottomPad = max(3.5, round($headerSize * 0.32, 2));
+        $y = $topY - $titleTopPad - $headerCap;
         $ops[] = $this->drawCenteredText($heading, $x + ($width / 2), $y, $headerSize, true);
-        $y -= 4.0;
-        $ops[] = $this->drawLine($x, $y, $x + $width, $y, 1.3);
+        $y -= $titleBottomPad;
+        $ops[] = $this->drawLine($x, $y, $x + $width, $y, $innerRuleWidth);
 
-        $portionFontSize = max(5.0, $fontSize - 0.3);
-        $portionLine = "Porções por embalagem: {$servingsText}  •  Porção: {$portionDisplay}";
-        $y -= ($portionFontSize + 3.0);
-        foreach ($this->wrapText($portionLine, $width - ($pad * 2), $portionFontSize, false) as $line) {
-            $ops[] = $this->drawText($line, $x + $pad, $y, $portionFontSize, false);
-            $y -= ($portionFontSize + 1.8);
+        $portionFontSize = max(5.0, $fontSize);
+        $portionLine = "Porções por embalagem: {$servingsText} • Porção: {$portionDisplay}";
+        $portionLines = $this->wrapText($portionLine, $width - ($pad * 2), $portionFontSize, false);
+        if (count($portionLines) === 1) {
+            $portionBandHeight = max(13.0, $portionFontSize + 4.6);
+            $portionCap = $portionFontSize * 0.718;
+            $portionBaseline = $y - (($portionBandHeight + $portionCap) / 2);
+            $ops[] = $this->drawText($portionLines[0], $x + $pad, $portionBaseline, $portionFontSize, false);
+            $y -= $portionBandHeight;
+        } else {
+            $y -= ($portionFontSize + 2.6);
+            foreach ($portionLines as $index => $line) {
+                $ops[] = $this->drawText($line, $x + $pad, $y, $portionFontSize, false);
+                $y -= $index === array_key_last($portionLines)
+                    ? 3.2
+                    : ($portionFontSize + 2.0);
+            }
         }
 
-        $bandHeight = max(5.0, $fontSize * 0.75);
-        $bandBottom = $y - 1.0 - $bandHeight;
+        // Tarja preta compacta ligada diretamente ao topo das linhas verticais das colunas.
+        $bandHeight = max(3.5, round($rowHeight * 0.32, 2));
+        $bandBottom = $y - $bandHeight;
         $ops[] = $this->drawFilledRect($x, $bandBottom, $width, $bandHeight, 0.0, 0.0, 0.0);
-        $y = $bandBottom - 2.0;
+        $y = $bandBottom;
 
         $tableTop = $topY;
-        $headerTop = $y;
-        $headerBaseline = $y - ($fontSize + 1.0);
-        $ops[] = $this->drawCenteredText($baseLabel, $centers[1], $headerBaseline, $fontSize + 1.0, true);
-        $ops[] = $this->drawCenteredText($portionColumnLabel, $centers[2], $headerBaseline, $fontSize + 1.0, true);
-        $ops[] = $this->drawCenteredText('%VD*', $centers[3], $headerBaseline, $fontSize + 1.0, true);
-        $y = $headerBaseline - 4.0;
-        $headerBottom = $y;
-        $ops[] = $this->drawLine($x, $headerBottom, $x + $width, $headerBottom, 0.8);
+        $headerTop = $bandBottom;
+        $headerBaseline = $y - (($headerRowHeight + $columnHeaderCap) / 2);
+        $ops[] = $this->drawCenteredText($baseLabel, $centers[1], $headerBaseline, $columnHeaderFontSize, true);
+        $ops[] = $this->drawCenteredText($portionColumnLabel, $centers[2], $headerBaseline, $columnHeaderFontSize, true);
+        $ops[] = $this->drawCenteredText('%VD*', $centers[3], $headerBaseline, $columnHeaderFontSize, true);
+        $y -= $headerRowHeight;
+        $ops[] = $this->drawLine($x, $y, $x + $width, $y, $innerRuleWidth);
 
-        foreach ($rows as $row) {
-            // Deslocamento da linha de base para centralizar a altura visual
-            // dos glifos entre as regras, sem cruzar o texto com a borda.
-            $baseline = $y - ($rowHeight / 2) - 2.0;
-            $labelX = $x + $pad + ($row['indent'] ? 6.0 : 0.0);
-            $ops[] = $this->drawText($row['label'], $labelX, $baseline, $fontSize, false);
+        $lastRowIndex = count($rows) - 1;
+        foreach ($rows as $index => $row) {
+            // Centraliza a altura visual das letras maiúsculas dentro da célula.
+            $baseline = $y - (($rowHeight + $capHeight) / 2);
+            $indentLevel = is_int($row['indent']) ? max(0, $row['indent']) : ($row['indent'] ? 1 : 0);
+            $labelX = $x + $pad + ($indentLevel * $indentStep);
+            if ($row['label'] === 'Gorduras trans (g)') {
+                $ops[] = $this->drawText('Gorduras ', $labelX, $baseline, $fontSize, false);
+                $transX = $labelX + $this->estimateTextWidth('Gorduras ', $fontSize, false);
+                $ops[] = $this->drawItalicText('trans', $transX, $baseline, $fontSize);
+                $suffixX = $transX + $this->estimateTextWidth('trans', $fontSize, false);
+                $ops[] = $this->drawText(' (g)', $suffixX, $baseline, $fontSize, false);
+            } else {
+                $ops[] = $this->drawText($row['label'], $labelX, $baseline, $fontSize, false);
+            }
             $ops[] = $this->drawCenteredText($row['base'], $centers[1], $baseline, $fontSize, false);
             $ops[] = $this->drawCenteredText($row['portion'], $centers[2], $baseline, $fontSize, false);
             $ops[] = $this->drawCenteredText($row['vd'], $centers[3], $baseline, $fontSize, false);
             $y -= $rowHeight;
-            $ops[] = $this->drawLine($x, $y, $x + $width, $y, 0.7);
+            $ruleWidth = $index === $lastRowIndex ? $dataBottomRuleWidth : $innerRuleWidth;
+            $ops[] = $this->drawLine($x, $y, $x + $width, $y, $ruleWidth);
         }
 
         $dataBottom = $y;
         foreach ($dividers as $dividerX) {
-            $ops[] = $this->drawLine($dividerX, $dataBottom, $dividerX, $headerTop, 0.7);
+            $ops[] = $this->drawLine($dividerX, $dataBottom, $dividerX, $headerTop, $innerRuleWidth);
         }
 
-        $footSize = max(5.0, $fontSize - 1.2);
-        $y -= ($footSize + 3.5);
+        $footSize = max(5.0, $fontSize - 1.5);
         $footnote = '*Percentual de valores diários fornecidos pela porção.';
-        foreach ($this->wrapText($footnote, $width - ($pad * 2), $footSize, false) as $line) {
-            $ops[] = $this->drawText($line, $x + $pad, $y, $footSize, false);
-            $y -= ($footSize + 1.6);
+        $footLines = $this->wrapText($footnote, $width - ($pad * 2), $footSize, false);
+        if (count($footLines) === 1) {
+            $footBandHeight = max(12.6, $footSize + 5.6);
+            $footCap = $footSize * 0.718;
+            $footBaseline = $y - (($footBandHeight + $footCap) / 2);
+            $ops[] = $this->drawText($footLines[0], $x + $pad, $footBaseline, $footSize, false);
+            $y -= $footBandHeight;
+        } else {
+            $y -= ($footSize + 2.8);
+            foreach ($footLines as $index => $line) {
+                $ops[] = $this->drawText($line, $x + $pad, $y, $footSize, false);
+                $y -= $index === array_key_last($footLines)
+                    ? 3.2
+                    : ($footSize + 1.8);
+            }
         }
 
-        $tableBottom = $y - 2.0;
-        $ops[] = sprintf('1.2 w %.2F %.2F %.2F %.2F re S', $x, $tableBottom, $width, $tableTop - $tableBottom);
+        $tableBottom = $y;
+        $ops[] = sprintf('%.2F w %.2F %.2F %.2F %.2F re S', $outerRuleWidth, $x, $tableBottom, $width, $tableTop - $tableBottom);
 
         if (! $transparentBackground) {
             array_splice($ops, $tableOpsStart, 0, [$this->drawWhiteBackground($x, $tableBottom, $width, $tableTop - $tableBottom)]);
@@ -554,7 +596,7 @@ class LabelPdfGeneratorService
         bool $boldText = false,
     ): float {
         $label = mb_strtoupper($label).':';
-        $labelWidth = $this->estimateTextWidth($label.' ', $size, true) + 3.0;
+        $labelWidth = $this->estimateTextWidth($label.' ', $size, true);
         $bodyLines = $this->wrapTextWithFirstLineWidth(
             $text,
             max(1.0, $width - $labelWidth),
@@ -638,6 +680,13 @@ class LabelPdfGeneratorService
         $encoded = $this->encodePdfText($text);
 
         return sprintf('BT /%s %.2F Tf %.2F %.2F Td (%s) Tj ET', $font, $size, $x, $y, $encoded);
+    }
+
+    private function drawItalicText(string $text, float $x, float $y, float $size): string
+    {
+        $encoded = $this->encodePdfText($text);
+
+        return sprintf('BT /F3 %.2F Tf %.2F %.2F Td (%s) Tj ET', $size, $x, $y, $encoded);
     }
 
     private function drawCenteredText(string $text, float $centerX, float $y, float $size, bool $bold): string
@@ -773,8 +822,8 @@ class LabelPdfGeneratorService
             '|' => 280, '}' => 389, '~' => 584,
         ];
         $letterWidths = $bold ? [
-            'A' => 722, 'B' => 667, 'C' => 667, 'D' => 722, 'E' => 611, 'F' => 556, 'G' => 722, 'H' => 722, 'I' => 278, 'J' => 556,
-            'K' => 667, 'L' => 556, 'M' => 833, 'N' => 722, 'O' => 778, 'P' => 667, 'Q' => 778, 'R' => 722, 'S' => 667, 'T' => 611,
+            'A' => 722, 'B' => 722, 'C' => 722, 'D' => 722, 'E' => 667, 'F' => 611, 'G' => 778, 'H' => 722, 'I' => 278, 'J' => 556,
+            'K' => 722, 'L' => 611, 'M' => 833, 'N' => 722, 'O' => 778, 'P' => 667, 'Q' => 778, 'R' => 722, 'S' => 667, 'T' => 611,
             'U' => 722, 'V' => 667, 'W' => 944, 'X' => 667, 'Y' => 667, 'Z' => 611,
             'a' => 556, 'b' => 611, 'c' => 556, 'd' => 611, 'e' => 556, 'f' => 333, 'g' => 611, 'h' => 611, 'i' => 278, 'j' => 278,
             'k' => 556, 'l' => 278, 'm' => 889, 'n' => 611, 'o' => 611, 'p' => 611, 'q' => 611, 'r' => 389, 's' => 556, 't' => 333,
@@ -788,13 +837,23 @@ class LabelPdfGeneratorService
             'u' => 556, 'v' => 500, 'w' => 722, 'x' => 500, 'y' => 500, 'z' => 500,
         ];
         $digitWidths = array_fill_keys(str_split('0123456789'), 556);
-        $widths = array_merge($bold ? $boldWidths : $normalWidths, $digitWidths, $letterWidths);
-        $transliterated = iconv('UTF-8', 'ASCII//TRANSLIT//IGNORE', $text);
-        $measurableText = $transliterated === false ? $text : $transliterated;
+        $extraWidths = ['•' => 350, '—' => 1000, '–' => 556, '°' => 400];
+        $widths = array_merge($bold ? $boldWidths : $normalWidths, $digitWidths, $letterWidths, $extraWidths);
+        $baseLetters = [
+            'Á' => 'A', 'À' => 'A', 'Â' => 'A', 'Ã' => 'A', 'Ä' => 'A', 'Ç' => 'C',
+            'É' => 'E', 'È' => 'E', 'Ê' => 'E', 'Ë' => 'E', 'Í' => 'I', 'Ì' => 'I',
+            'Î' => 'I', 'Ï' => 'I', 'Ñ' => 'N', 'Ó' => 'O', 'Ò' => 'O', 'Ô' => 'O',
+            'Õ' => 'O', 'Ö' => 'O', 'Ú' => 'U', 'Ù' => 'U', 'Û' => 'U', 'Ü' => 'U',
+            'á' => 'a', 'à' => 'a', 'â' => 'a', 'ã' => 'a', 'ä' => 'a', 'ç' => 'c',
+            'é' => 'e', 'è' => 'e', 'ê' => 'e', 'ë' => 'e', 'í' => 'i', 'ì' => 'i',
+            'î' => 'i', 'ï' => 'i', 'ñ' => 'n', 'ó' => 'o', 'ò' => 'o', 'ô' => 'o',
+            'õ' => 'o', 'ö' => 'o', 'ú' => 'u', 'ù' => 'u', 'û' => 'u', 'ü' => 'u',
+        ];
         $units = 0;
 
-        foreach (str_split($measurableText) as $character) {
-            $units += $widths[$character] ?? 556;
+        foreach (preg_split('//u', $text, -1, PREG_SPLIT_NO_EMPTY) ?: [] as $character) {
+            $key = $baseLetters[$character] ?? $character;
+            $units += $widths[$key] ?? 556;
         }
 
         return $units * $size / 1000;
@@ -839,10 +898,11 @@ class LabelPdfGeneratorService
         $objects = [
             1 => '<< /Type /Catalog /Pages 2 0 R >>',
             2 => '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
-            3 => sprintf('<< /Type /Page /Parent 2 0 R /MediaBox [0 0 %.2F %.2F] /Resources << /Font << /F1 4 0 R /F2 5 0 R >> >> /Contents 6 0 R >>', $pageW, $pageH),
+            3 => sprintf('<< /Type /Page /Parent 2 0 R /MediaBox [0 0 %.2F %.2F] /Resources << /Font << /F1 4 0 R /F2 5 0 R /F3 6 0 R >> >> /Contents 7 0 R >>', $pageW, $pageH),
             4 => '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>',
             5 => '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>',
-            6 => sprintf("<< /Length %d >>\nstream\n%s\nendstream", strlen($stream), $stream),
+            6 => '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Oblique /Encoding /WinAnsiEncoding >>',
+            7 => sprintf("<< /Length %d >>\nstream\n%s\nendstream", strlen($stream), $stream),
         ];
 
         $pdf = "%PDF-1.4\n%\xE2\xE3\xCF\xD3\n";
