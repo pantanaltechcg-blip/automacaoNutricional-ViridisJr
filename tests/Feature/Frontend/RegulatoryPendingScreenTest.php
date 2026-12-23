@@ -40,7 +40,14 @@ class RegulatoryPendingScreenTest extends TestCase
             ->assertOk()
             ->assertSee('Resolução de Pendências Regulatórias')
             ->assertSee('Bolo de Milho Tela')
+            ->assertSee('Motivo da revisão (opcional)')
+            ->assertDontSee('(opcional na v1)')
             ->assertSee('data-page="regulatory-pending"', false);
+
+        $this->get("/receitas/{$recipe->id}/acucares-adicionados")
+            ->assertOk()
+            ->assertSee('Motivo da revisão (opcional)')
+            ->assertDontSee('(opcional na v1)');
 
         $this->get("/receitas/{$recipe->id}/tabela")
             ->assertOk()

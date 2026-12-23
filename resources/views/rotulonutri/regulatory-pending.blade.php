@@ -76,7 +76,7 @@
                        class="rounded-xl bg-rn-input border border-rn-border px-3 py-2 text-xs text-rn-ink">
             </div>
             <div class="flex flex-col gap-1">
-                <label for="rp-change-reason" class="text-xs font-medium text-rn-ink">Motivo da revisão {{ ! empty($diagnostics['latest_resolution']) ? '*' : '(opcional na v1)' }}</label>
+                <label for="rp-change-reason" class="text-xs font-medium text-rn-ink">Motivo da revisão {{ ! empty($diagnostics['latest_resolution']) ? '*' : '(opcional)' }}</label>
                 <input id="rp-change-reason"
                        type="text"
                        placeholder="Ex.: Complementação documental para rotulagem definitiva"
