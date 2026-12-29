@@ -106,10 +106,10 @@ export function extractLabelReadiness(declared) {
 /**
  * Agrupa e traduz as pendências regulatórias em linguagem compreensível para o usuário final.
  * @param {any} declared
- * @returns {{ missingNutrients: string[], missingVdOnly: string[], otherBlocks: string[], technicalLines: string[] }}
+ * @returns {{ missingNutrients: string[], missingVdOnly: string[], otherBlocks: string[] }}
  */
 export function summarizeReadinessCauses(declared) {
-    const { causes: technicalLines, rawCauses } = extractLabelReadiness(declared);
+    const { rawCauses } = extractLabelReadiness(declared);
     const missingNutrients = [];
     const missingVdCandidates = [];
     const otherBlocks = [];
@@ -153,7 +153,7 @@ export function summarizeReadinessCauses(declared) {
 
     const missingVdOnly = missingVdCandidates.filter((label) => !missingNutrients.includes(label));
 
-    return { missingNutrients, missingVdOnly, otherBlocks, technicalLines };
+    return { missingNutrients, missingVdOnly, otherBlocks };
 }
 
 /**
@@ -191,7 +191,7 @@ export function renderReadinessPendingBanner(bannerEl, declared, options = {}) {
     subtitle.className = 'text-xs text-amber-900/90';
     subtitle.textContent = context === 'table'
         ? 'O resultado ainda não está apto para rotulagem definitiva. Complete os itens abaixo para liberar o rótulo final.'
-        : 'O PDF pode ser baixado como rascunho técnico. Para liberar a rotulagem definitiva, resolva os itens abaixo.';
+        : 'O PDF pode ser baixado como rascunho. Para liberar a rotulagem definitiva, resolva os itens abaixo.';
 
     titleWrap.append(title, subtitle);
     header.appendChild(titleWrap);
@@ -245,26 +245,6 @@ export function renderReadinessPendingBanner(bannerEl, declared, options = {}) {
             list.appendChild(li);
         });
         bannerEl.appendChild(list);
-    }
-
-    if (summary.technicalLines.length > 0) {
-        const details = document.createElement('details');
-        details.className = 'mt-3 border-t border-amber-200/80 pt-2.5';
-
-        const summaryEl = document.createElement('summary');
-        summaryEl.className = 'cursor-pointer select-none text-[11px] font-medium text-amber-900/80 hover:text-amber-950';
-        summaryEl.textContent = `Ver detalhes técnicos (${summary.technicalLines.length})`;
-
-        const techList = document.createElement('ul');
-        techList.className = 'mt-2 space-y-0.5 pl-4 list-disc text-[11px] text-amber-900/80';
-        summary.technicalLines.forEach((line) => {
-            const li = document.createElement('li');
-            li.textContent = line;
-            techList.appendChild(li);
-        });
-
-        details.append(summaryEl, techList);
-        bannerEl.appendChild(details);
     }
 }
 

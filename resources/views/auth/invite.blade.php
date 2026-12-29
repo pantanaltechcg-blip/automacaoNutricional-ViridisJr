@@ -1,6 +1,5 @@
 @extends('layouts.auth')
 
-@section('title', 'Aceitar Convite — RótuloNutri')
 
 @section('content')
     @if (! $isValid)

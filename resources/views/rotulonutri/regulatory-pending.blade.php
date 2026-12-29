@@ -1,6 +1,5 @@
 @extends('layouts.rotulonutri')
 
-@section('title', 'Pendências Regulatórias — RótuloNutri')
 @section('page', 'regulatory-pending')
 @section('breadcrumb', 'Tabela Nutricional › Pendências Regulatórias')
 @section('heading', 'Resolução de Pendências Regulatórias')
@@ -54,10 +53,6 @@
                     Ver tabela nutricional
                 </a>
             </div>
-        </div>
-
-        <div class="rounded-xl border border-rn-border bg-rn-surface-soft/70 px-4 py-3 text-xs text-rn-muted leading-relaxed">
-            Os dados originais da <strong class="text-rn-ink">Tabela TACO</strong> permanecem intactos e imutáveis. Cada valor informado abaixo fica versionado com evidência documental, justificativa e assinatura do responsável técnico para uso na declaração nutricional.
         </div>
 
         <div class="grid grid-cols-1 md:grid-cols-3 gap-4 border-t border-rn-border pt-4">

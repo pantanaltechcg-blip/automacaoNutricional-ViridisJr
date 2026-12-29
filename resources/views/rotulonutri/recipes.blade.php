@@ -1,6 +1,5 @@
 @extends('layouts.rotulonutri')
 
-@section('title', 'Receitas — RótuloNutri')
 @section('page', 'recipes')
 @section('heading', 'Receitas')
 @section('subheading', 'Gerencie receitas cadastradas, tabelas nutricionais e formulações de açúcares adicionados')

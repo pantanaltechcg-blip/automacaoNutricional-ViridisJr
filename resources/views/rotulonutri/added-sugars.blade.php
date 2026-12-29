@@ -1,6 +1,5 @@
 @extends('layouts.rotulonutri')
 
-@section('title', 'Açúcares Adicionados — RótuloNutri')
 @section('page', 'added-sugars')
 @section('breadcrumb', 'Receitas › Formulação de Açúcares Adicionados')
 @section('heading', 'Formulação de Açúcares Adicionados')

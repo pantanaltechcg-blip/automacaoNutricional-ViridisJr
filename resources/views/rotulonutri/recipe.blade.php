@@ -1,6 +1,5 @@
 @extends('layouts.rotulonutri')
 
-@section('title', 'Cadastro de Receita — RótuloNutri')
 @section('page', 'recipe')
 @section('heading', 'Cadastro de Receita')
 @section('subheading', 'Base de dados: Tabela TACO · RDC 429/2020 e IN 75/2020')

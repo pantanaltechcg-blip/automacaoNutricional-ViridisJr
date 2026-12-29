@@ -1,6 +1,5 @@
 @extends('layouts.rotulonutri')
 
-@section('title', 'Painel Administrativo — RótuloNutri')
 @section('breadcrumb', 'Sistema Interno › Administração')
 @section('heading', 'Painel Administrativo')
 @section('subheading', 'Gestão de acessos da equipe, geração de links de convite e visão geral das rotulagens')

@@ -1,6 +1,5 @@
 @extends('layouts.rotulonutri')
 
-@section('title', 'Editar Ingrediente — RótuloNutri')
 @section('page', 'ingredient-edit')
 @section('breadcrumb', 'Receita › Ingredientes › Editar')
 @section('heading', 'Editar Ingrediente Manual')
