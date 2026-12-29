@@ -286,5 +286,19 @@ class EndToEndNutritionFlowTest extends TestCase
 
         $transparentPdf = $this->get("/rotulos/{$declaredId}/pdf")->assertOk()->getContent();
         $this->assertStringNotContainsString('1 1 1 rg', $transparentPdf);
+        $this->assertSame(1, substr_count($transparentPdf, '%VD*'));
+
+        // 11. O modelo horizontal divide os nutrientes em dois blocos lado a lado
+        $this->putJson("/api/declared-nutrition-calculations/{$declaredId}/label-configuration", [
+            ...$labelConfiguration,
+            ...$labelFields,
+            'layout_model' => 'HORIZONTAL',
+        ])->assertOk()
+            ->assertJsonPath('data.layout_model', 'HORIZONTAL');
+
+        $horizontalPdf = $this->get("/rotulos/{$declaredId}/pdf")->assertOk()->getContent();
+        $this->assertStringStartsWith('%PDF-1.4', $horizontalPdf);
+        $this->assertSame(2, substr_count($horizontalPdf, '%VD*'), 'O modelo horizontal repete o cabeçalho das colunas em cada bloco.');
+        $this->assertNotSame($transparentPdf, $horizontalPdf);
     }
 }
