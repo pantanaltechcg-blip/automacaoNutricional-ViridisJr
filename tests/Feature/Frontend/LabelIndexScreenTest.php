@@ -137,7 +137,7 @@ class LabelIndexScreenTest extends TestCase
         $response->assertSee('Aveia em flocos, mel, castanha-do-pará.');
         $response->assertSee('ALÉRGICOS: CONTÉM AVEIA E CASTANHA-DO-PARÁ.');
         $response->assertSee('Apto para rotulagem');
-        $response->assertSee('Rascunho técnico');
+        $response->assertSee('Rascunho');
         $response->assertSee('Nutrientes pendentes (1)');
         $response->assertSee('Carboidratos');
         $response->assertDontSee('QUALITATIVE_STATE_PRESENT');

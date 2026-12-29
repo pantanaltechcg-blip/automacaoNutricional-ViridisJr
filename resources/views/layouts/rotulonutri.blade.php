@@ -4,7 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    <title>@yield('title', 'RótuloNutri')</title>
+    <title>Rótulo Nutri</title>
     @fonts
     @if (file_exists(public_path('build/manifest.json')) || file_exists(public_path('hot')))
         @vite(['resources/css/app.css', 'resources/js/app.js'])
@@ -43,18 +43,42 @@
             </a>
 
             @auth
-                <div class="pt-3 border-t border-white/10 flex flex-col gap-2">
-                    <div class="px-1">
-                        <p class="text-xs font-medium text-white truncate">{{ auth()->user()->name }}</p>
-                        <p class="text-[11px] text-white/60 truncate">{{ auth()->user()->isAdmin() ? 'Administrador' : 'Membro' }} · {{ auth()->user()->email }}</p>
+                @php
+                    $currentUser = auth()->user();
+                    $userInitials = collect(preg_split('/\s+/u', trim((string) $currentUser->name)) ?: [])
+                        ->filter()
+                        ->pipe(fn ($nameParts) => $nameParts->count() > 1 ? collect([$nameParts->first(), $nameParts->last()]) : $nameParts)
+                        ->map(fn (string $namePart): string => mb_strtoupper(mb_substr($namePart, 0, 1)))
+                        ->implode('');
+                @endphp
+                <div class="rounded-xl bg-white/5 ring-1 ring-white/10 p-3 flex flex-col gap-3">
+                    <div class="flex items-center gap-3 min-w-0">
+                        <span aria-hidden="true"
+                              class="flex size-9 shrink-0 items-center justify-center rounded-full bg-rn-brand-accent/20 ring-1 ring-rn-brand-accent/40 text-xs font-semibold tracking-wide text-rn-brand-accent">
+                            {{ $userInitials !== '' ? $userInitials : '?' }}
+                        </span>
+                        <div class="min-w-0 flex-1">
+                            <p class="text-[13px] font-semibold leading-tight text-white truncate" title="{{ $currentUser->name }}">{{ $currentUser->name }}</p>
+                            <p class="mt-0.5 text-[11px] leading-tight text-white/60 truncate" title="{{ $currentUser->email }}">{{ $currentUser->email }}</p>
+                        </div>
                     </div>
-                    <form method="POST" action="{{ route('logout') }}">
-                        @csrf
-                        <button type="submit"
-                                class="w-full text-left px-3 py-1.5 rounded-lg text-xs text-white/80 hover:bg-white/10 hover:text-white transition-colors cursor-pointer">
-                            Sair da conta
-                        </button>
-                    </form>
+
+                    <div class="flex items-center justify-between gap-2 border-t border-white/10 pt-2.5">
+                        <span class="inline-flex items-center rounded-full bg-white/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-white/80">
+                            {{ $currentUser->isAdmin() ? 'Administrador' : 'Membro' }}
+                        </span>
+                        <form method="POST" action="{{ route('logout') }}">
+                            @csrf
+                            <button type="submit"
+                                    class="inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-xs font-medium text-white/70 hover:bg-white/10 hover:text-white transition-colors cursor-pointer">
+                                <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" class="size-3.5">
+                                    <path d="M12.5 6V4.5a1.5 1.5 0 0 0-1.5-1.5H5A1.5 1.5 0 0 0 3.5 4.5v11A1.5 1.5 0 0 0 5 17h6a1.5 1.5 0 0 0 1.5-1.5V14"/>
+                                    <path d="M8.5 10h8m0 0-2.5-2.5M16.5 10 14 12.5"/>
+                                </svg>
+                                Sair
+                            </button>
+                        </form>
+                    </div>
                 </div>
             @endauth
         </div>

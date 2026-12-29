@@ -70,6 +70,20 @@ class LabelPdfGeneratorService
                 $baseFontSize,
                 (bool) ($config['transparent_nutrition_table'] ?? false),
             );
+        } elseif ($layout === 'HORIZONTAL') {
+            $y = $this->drawHorizontalNutritionTable(
+                $ops,
+                $rows,
+                $baseLabel,
+                $portionDisplay,
+                $portionColumnLabel,
+                $servingsText,
+                $margin,
+                $y,
+                $contentW,
+                $baseFontSize,
+                (bool) ($config['transparent_nutrition_table'] ?? false),
+            );
         } else {
             $y = $this->drawReferenceStyleNutritionTable(
                 $ops,
@@ -182,7 +196,7 @@ class LabelPdfGeneratorService
             $warnSize = max(5.5, $baseFontSize - 2.5);
             $y -= 4.0;
             $ops[] = '0.75 0.12 0.12 rg';
-            $ops[] = $this->drawCenteredText('RASCUNHO TÉCNICO — NÃO APTO À ROTULAGEM DEFINITIVA', $pageW / 2, $y, $warnSize, true);
+            $ops[] = $this->drawCenteredText('RASCUNHO — NÃO APTO À ROTULAGEM DEFINITIVA', $pageW / 2, $y, $warnSize, true);
             $ops[] = '0 0 0 rg';
             $y -= ($warnSize + 4.0);
         }
@@ -527,6 +541,179 @@ class LabelPdfGeneratorService
 
         if (! $transparentBackground) {
             array_splice($ops, $tableOpsStart, 0, [$this->drawWhiteBackground($x, $tableBottom, $width, $tableTop - $tableBottom)]);
+        }
+
+        return $tableBottom;
+    }
+
+    /**
+     * Desenha o modelo horizontal: os nutrientes são divididos em dois blocos lado a lado,
+     * cada um com as colunas de 100 g/ml, porção e %VD. A fonte é reduzida até os rótulos
+     * caberem na largura disponível e, abaixo do mínimo legível, o rótulo quebra em linhas.
+     *
+     * @param  list<string>  $ops
+     * @param  list<array{label: string, base: string, portion: string, vd: string, indent: int|bool}>  $rows
+     */
+    private function drawHorizontalNutritionTable(
+        array &$ops,
+        array $rows,
+        string $baseLabel,
+        string $portionDisplay,
+        string $portionColumnLabel,
+        string $servingsText,
+        float $x,
+        float $topY,
+        float $width,
+        float $baseFontSize,
+        bool $transparentBackground,
+    ): float {
+        $tableOpsStart = count($ops);
+        $pad = 4.0;
+        $cellPad = 2.0;
+        $minFontSize = 5.0;
+        $innerRuleWidth = 0.6;
+        $outerRuleWidth = 1.2;
+        $halfWidth = $width / 2;
+        $columnHeaders = [$baseLabel, $portionColumnLabel, '%VD*'];
+
+        $indentLevelOf = static fn (array $row): int => is_int($row['indent'])
+            ? max(0, $row['indent'])
+            : ($row['indent'] ? 1 : 0);
+
+        $fontSize = max(5.5, min(9.5, $baseFontSize - 1.5));
+        while (true) {
+            $indentStep = max(2.5, round($fontSize * 0.52, 2));
+            $valueColumnWidth = 0.0;
+            foreach ($columnHeaders as $columnHeader) {
+                $valueColumnWidth = max($valueColumnWidth, $this->estimateTextWidth($columnHeader, $fontSize + 0.5, true));
+            }
+            $widestLabel = 0.0;
+            foreach ($rows as $row) {
+                foreach ([$row['base'], $row['portion'], $row['vd']] as $value) {
+                    $valueColumnWidth = max($valueColumnWidth, $this->estimateTextWidth($value, $fontSize, false));
+                }
+                $widestLabel = max(
+                    $widestLabel,
+                    $this->estimateTextWidth($row['label'], $fontSize, false) + ($indentLevelOf($row) * $indentStep),
+                );
+            }
+            $valueColumnWidth += $cellPad * 2;
+            $labelColumnWidth = $halfWidth - ($valueColumnWidth * 3);
+
+            if ($widestLabel + ($pad * 2) <= $labelColumnWidth || $fontSize <= $minFontSize) {
+                break;
+            }
+            $fontSize = max($minFontSize, $fontSize - 0.25);
+        }
+
+        $capHeight = $fontSize * 0.718;
+        $lineHeight = $fontSize + 1.6;
+        $columnHeaderFontSize = $fontSize + 0.5;
+        $headerRowHeight = max(11.0, $fontSize + 4.6);
+
+        $heading = 'INFORMAÇÃO NUTRICIONAL';
+        $headerSize = min(20.0, $fontSize + 8.0, ($width * 0.5) / $this->estimateTextWidth($heading, 1.0, true));
+        $y = $topY - max(4.0, round($headerSize * 0.36, 2)) - ($headerSize * 0.718);
+        $ops[] = $this->drawCenteredText($heading, $x + ($width / 2), $y, $headerSize, true);
+        $y -= max(3.5, round($headerSize * 0.32, 2));
+        $ops[] = $this->drawLine($x, $y, $x + $width, $y, $innerRuleWidth);
+
+        $portionLine = "Porções por embalagem: {$servingsText} • Porção: {$portionDisplay}";
+        $y -= ($fontSize + 2.6);
+        foreach ($this->wrapText($portionLine, $width - ($pad * 2), $fontSize, false) as $line) {
+            $ops[] = $this->drawText($line, $x + $pad, $y, $fontSize, false);
+            $y -= $lineHeight;
+        }
+        $y += $lineHeight - 3.2;
+
+        $bandHeight = max(3.0, round($headerRowHeight * 0.3, 2));
+        $y -= $bandHeight;
+        $ops[] = $this->drawFilledRect($x, $y, $width, $bandHeight, 0.0, 0.0, 0.0);
+        $headerTop = $y;
+
+        $halfOrigins = [$x, $x + $halfWidth];
+        $valueCenters = [];
+        foreach ($halfOrigins as $halfIndex => $halfX) {
+            foreach ([0, 1, 2] as $columnIndex) {
+                $valueCenters[$halfIndex][$columnIndex] = $halfX + $labelColumnWidth + ($valueColumnWidth * ($columnIndex + 0.5));
+            }
+        }
+
+        $headerBaseline = $y - (($headerRowHeight + ($columnHeaderFontSize * 0.718)) / 2);
+        foreach ($halfOrigins as $halfIndex => $halfX) {
+            foreach ($columnHeaders as $columnIndex => $columnHeader) {
+                $ops[] = $this->drawCenteredText($columnHeader, $valueCenters[$halfIndex][$columnIndex], $headerBaseline, $columnHeaderFontSize, true);
+            }
+        }
+        $y -= $headerRowHeight;
+        $ops[] = $this->drawLine($x, $y, $x + $width, $y, $innerRuleWidth);
+
+        $rowsPerHalf = (int) ceil(count($rows) / 2);
+        $halves = [array_slice($rows, 0, $rowsPerHalf), array_slice($rows, $rowsPerHalf)];
+
+        for ($rowIndex = 0; $rowIndex < $rowsPerHalf; $rowIndex++) {
+            $cells = [];
+            $lineCount = 1;
+            foreach ($halves as $halfIndex => $halfRows) {
+                $row = $halfRows[$rowIndex] ?? null;
+                if ($row === null) {
+                    continue;
+                }
+                $indent = $indentLevelOf($row) * $indentStep;
+                $labelLines = $this->wrapText($row['label'], max(1.0, $labelColumnWidth - ($pad * 2) - $indent), $fontSize, false);
+                $cells[$halfIndex] = ['row' => $row, 'indent' => $indent, 'lines' => $labelLines];
+                $lineCount = max($lineCount, count($labelLines));
+            }
+
+            $rowHeight = max($fontSize + 4.0, ($lineCount * $lineHeight) + 2.4);
+            foreach ($cells as $halfIndex => $cell) {
+                $textBlockHeight = ((count($cell['lines']) - 1) * $lineHeight) + $capHeight;
+                $baseline = $y - (($rowHeight - $textBlockHeight) / 2) - $capHeight;
+                $labelX = $halfOrigins[$halfIndex] + $pad + $cell['indent'];
+
+                foreach ($cell['lines'] as $lineIndex => $line) {
+                    $lineBaseline = $baseline - ($lineIndex * $lineHeight);
+                    if (count($cell['lines']) === 1 && $line === 'Gorduras trans (g)') {
+                        $ops[] = $this->drawText('Gorduras ', $labelX, $lineBaseline, $fontSize, false);
+                        $transX = $labelX + $this->estimateTextWidth('Gorduras ', $fontSize, false);
+                        $ops[] = $this->drawItalicText('trans', $transX, $lineBaseline, $fontSize);
+                        $ops[] = $this->drawText(' (g)', $transX + $this->estimateTextWidth('trans', $fontSize, false), $lineBaseline, $fontSize, false);
+                    } else {
+                        $ops[] = $this->drawText($line, $labelX, $lineBaseline, $fontSize, false);
+                    }
+                }
+
+                foreach ([$cell['row']['base'], $cell['row']['portion'], $cell['row']['vd']] as $columnIndex => $value) {
+                    $ops[] = $this->drawCenteredText($value, $valueCenters[$halfIndex][$columnIndex], $baseline, $fontSize, false);
+                }
+            }
+
+            $y -= $rowHeight;
+            $ops[] = $this->drawLine($x, $y, $x + $width, $y, $rowIndex === $rowsPerHalf - 1 ? 1.3 : $innerRuleWidth);
+        }
+
+        $dataBottom = $y;
+        foreach ($halfOrigins as $halfX) {
+            foreach ([0, 1, 2] as $columnIndex) {
+                $dividerX = $halfX + $labelColumnWidth + ($valueColumnWidth * $columnIndex);
+                $ops[] = $this->drawLine($dividerX, $dataBottom, $dividerX, $headerTop, $innerRuleWidth);
+            }
+        }
+        $ops[] = $this->drawLine($x + $halfWidth, $dataBottom, $x + $halfWidth, $headerTop, $outerRuleWidth);
+
+        $footSize = max(4.5, $fontSize - 1.5);
+        $y -= ($footSize + 2.8);
+        foreach ($this->wrapText('*Percentual de valores diários fornecidos pela porção.', $width - ($pad * 2), $footSize, false) as $line) {
+            $ops[] = $this->drawText($line, $x + $pad, $y, $footSize, false);
+            $y -= ($footSize + 1.8);
+        }
+        $y += ($footSize + 1.8) - 3.2;
+
+        $tableBottom = $y;
+        $ops[] = sprintf('%.2F w %.2F %.2F %.2F %.2F re S', $outerRuleWidth, $x, $tableBottom, $width, $topY - $tableBottom);
+
+        if (! $transparentBackground) {
+            array_splice($ops, $tableOpsStart, 0, [$this->drawWhiteBackground($x, $tableBottom, $width, $topY - $tableBottom)]);
         }
 
         return $tableBottom;

@@ -1,6 +1,5 @@
 @extends('layouts.rotulonutri')
 
-@section('title', 'Detalhes do Cálculo Base — RótuloNutri')
 @section('page', 'calculation')
 @section('breadcrumb', 'Receita › Cálculo Nutricional')
 @section('heading', 'Cálculo Nutricional Base')

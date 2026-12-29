@@ -303,7 +303,7 @@ class RegulatoryNutrientResolutionTest extends TestCase
         $this->assertSame('Peso líquido: 200 g', $labelCfg['net_weight_label']);
         $this->assertSame('4', $labelCfg['servings_per_package_text']);
 
-        // 8. PDF definitivo NÃO contém a tarja de rascunho técnico nem rodapé legado "**VD não estabelecido" e usa vírgula decimal PT-BR
+        // 8. PDF definitivo NÃO contém a tarja de rascunho nem rodapé legado "**VD não estabelecido" e usa vírgula decimal PT-BR
         $pdfRes = $this->get("/rotulos/{$readyDeclared['id']}/pdf")->assertOk();
         $pdfRes->assertHeader('Content-Type', 'application/pdf');
         $pdfContent = $pdfRes->getContent();

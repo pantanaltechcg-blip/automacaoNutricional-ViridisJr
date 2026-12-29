@@ -1,6 +1,5 @@
 @extends('layouts.rotulonutri')
 
-@section('title', 'Rótulos — RótuloNutri')
 @section('page', 'labels')
 @section('breadcrumb', 'Rótulos')
 @section('heading', 'Histórico de rótulos')
@@ -48,7 +47,7 @@
                             </span>
                         @else
                             <span class="inline-flex w-fit shrink-0 items-center rounded-full border border-amber-300 bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-900">
-                                Rascunho técnico
+                                Rascunho
                             </span>
                         @endif
                     </div>
@@ -111,7 +110,7 @@
                                 @endif
 
                                 @if ($preview['footer_meta'] !== null)
-                                    <p class="border-t border-rn-border pt-1.5 text-center text-[10px] text-rn-muted">
+                                    <p class="border-t border-rn-border pt-1.5 text-[10px] text-rn-muted">
                                         {{ $preview['footer_meta'] }}
                                     </p>
                                 @endif

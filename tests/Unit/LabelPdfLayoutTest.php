@@ -194,6 +194,113 @@ class LabelPdfLayoutTest extends TestCase
         }
     }
 
+    public function test_horizontal_nutrition_table_places_two_nutrient_blocks_side_by_side(): void
+    {
+        [$operations, $bottom] = $this->drawHorizontalTable($this->fullNutrientRows(), 425.2 - 28.0);
+
+        self::assertLessThan(400.0, $bottom);
+        self::assertSame(2, $this->operationCount($operations, '(%VD*) Tj'));
+        self::assertSame(2, $this->operationCount($operations, '(100 g) Tj'));
+        self::assertTrue($this->containsOperation($operations, '1 1 1 rg'));
+        self::assertTrue($this->containsOperation($operations, '(trans) Tj'));
+
+        $energy = $this->textPosition($operations, 'Valor energ');
+        $totalFat = $this->textPosition($operations, 'Gorduras totais');
+        $sodium = $this->textPosition($operations, 'Sódio');
+
+        self::assertNotNull($energy);
+        self::assertNotNull($totalFat);
+        self::assertNotNull($sodium);
+        // A primeira linha de cada bloco compartilha a mesma altura; o segundo bloco começa na metade da tabela.
+        self::assertEqualsWithDelta($energy['y'], $totalFat['y'], 0.01);
+        self::assertGreaterThan(14.0 + ((425.2 - 28.0) / 2), $totalFat['x']);
+        self::assertEqualsWithDelta($totalFat['x'], $sodium['x'], 0.01);
+        self::assertLessThan($totalFat['y'], $sodium['y']);
+    }
+
+    public function test_horizontal_nutrition_table_keeps_text_inside_a_narrow_label(): void
+    {
+        $width = 170.0;
+        [$operations] = $this->drawHorizontalTable($this->fullNutrientRows(), $width);
+
+        foreach ($operations as $operation) {
+            if (preg_match('/^BT \/F[123] [\d.]+ Tf(?: [\d.]+ Tw)? ([\d.]+) [\d.]+ Td/', $operation, $match)) {
+                self::assertGreaterThanOrEqual(14.0, (float) $match[1]);
+                self::assertLessThan(14.0 + $width, (float) $match[1]);
+            }
+        }
+        self::assertSame(2, $this->operationCount($operations, '(%VD*) Tj'));
+    }
+
+    /**
+     * @return list<array{label: string, base: string, portion: string, vd: string, indent: int}>
+     */
+    private function fullNutrientRows(): array
+    {
+        return [
+            ['label' => 'Valor energético (kcal)', 'base' => '581', 'portion' => '172', 'vd' => '9%', 'indent' => 0],
+            ['label' => 'Carboidratos (g)', 'base' => '71', 'portion' => '21', 'vd' => '7%', 'indent' => 0],
+            ['label' => 'Açúcares totais (g)', 'base' => '39', 'portion' => '12', 'vd' => '', 'indent' => 1],
+            ['label' => 'Açúcares adicionados (g)', 'base' => '38', 'portion' => '11', 'vd' => '22%', 'indent' => 2],
+            ['label' => 'Proteínas (g)', 'base' => '6,5', 'portion' => '2,0', 'vd' => '4%', 'indent' => 0],
+            ['label' => 'Gorduras totais (g)', 'base' => '30', 'portion' => '9,0', 'vd' => '14%', 'indent' => 0],
+            ['label' => 'Gorduras saturadas (g)', 'base' => '18', 'portion' => '5,4', 'vd' => '27%', 'indent' => 1],
+            ['label' => 'Gorduras trans (g)', 'base' => '0,0', 'portion' => '0,0', 'vd' => '', 'indent' => 1],
+            ['label' => 'Fibra alimentar (g)', 'base' => '3,1', 'portion' => '0,9', 'vd' => '4%', 'indent' => 0],
+            ['label' => 'Sódio (mg)', 'base' => '210', 'portion' => '63', 'vd' => '3%', 'indent' => 0],
+        ];
+    }
+
+    /**
+     * @param  list<array{label: string, base: string, portion: string, vd: string, indent: int}>  $rows
+     * @return array{list<string>, float}
+     */
+    private function drawHorizontalTable(array $rows, float $width): array
+    {
+        $operations = [];
+        $service = (new ReflectionClass(LabelPdfGeneratorService::class))->newInstanceWithoutConstructor();
+        $method = (new ReflectionClass(LabelPdfGeneratorService::class))->getMethod('drawHorizontalNutritionTable');
+
+        $bottom = $method->invokeArgs($service, [
+            &$operations,
+            $rows,
+            '100 g',
+            '30 g (1 unidade)',
+            '30 g',
+            'Cerca de 3',
+            14.0,
+            400.0,
+            $width,
+            10.0,
+            false,
+        ]);
+
+        return [$operations, $bottom];
+    }
+
+    /**
+     * @param  list<string>  $operations
+     * @return array{x: float, y: float}|null
+     */
+    private function textPosition(array $operations, string $textPrefix): ?array
+    {
+        $encodedPrefix = iconv('UTF-8', 'Windows-1252//TRANSLIT//IGNORE', $textPrefix);
+        foreach ($operations as $operation) {
+            if (preg_match('/^BT \/F1 [\d.]+ Tf ([\d.]+) ([\d.]+) Td \((.*)\) Tj ET$/s', $operation, $match)
+                && str_starts_with($match[3], (string) $encodedPrefix)) {
+                return ['x' => (float) $match[1], 'y' => (float) $match[2]];
+            }
+        }
+
+        return null;
+    }
+
+    /** @param list<string> $operations */
+    private function operationCount(array $operations, string $fragment): int
+    {
+        return count(array_filter($operations, static fn (string $operation): bool => str_contains($operation, $fragment)));
+    }
+
     /**
      * @param  list<string>  $operations
      * @param  list<array{label: string, base: string, portion: string, vd: string, indent: int|bool}>  $rows
