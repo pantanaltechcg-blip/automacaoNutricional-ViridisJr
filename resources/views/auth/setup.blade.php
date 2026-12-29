@@ -1,6 +1,5 @@
 @extends('layouts.auth')
 
-@section('title', 'Primeiro Acesso — RótuloNutri')
 
 @section('content')
     <div>

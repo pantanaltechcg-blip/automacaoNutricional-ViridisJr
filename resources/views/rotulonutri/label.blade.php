@@ -1,6 +1,5 @@
 @extends('layouts.rotulonutri')
 
-@section('title', 'Montagem do Rótulo — RótuloNutri')
 @section('page', 'label')
 @section('heading', 'Montagem do Rótulo')
 @section('subheading', 'Base de dados: Tabela TACO · RDC 429/2020 e IN 75/2020')
@@ -70,7 +69,7 @@
                     <p data-preview-business-address class="{{ empty($labelConfig['business_address']) ? 'hidden' : '' }}">Endereço: {{ $labelConfig['business_address'] }}</p>
                 </div>
 
-                <p data-preview-footer class="text-[11px] text-rn-muted text-center">
+                <p data-preview-footer class="text-[11px] text-rn-muted">
                     {{ collect([
                         !empty($labelConfig['batch_code']) ? 'Lote: '.$labelConfig['batch_code'] : null,
                         !empty($labelConfig['expiry_date']) ? 'Validade: '.$labelConfig['expiry_date'] : null,

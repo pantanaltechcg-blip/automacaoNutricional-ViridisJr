@@ -7,6 +7,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class DeclaredNutritionCalculation extends Model
 {
@@ -21,6 +22,16 @@ class DeclaredNutritionCalculation extends Model
     public function servingDailyValueCalculation(): BelongsTo
     {
         return $this->belongsTo(ServingDailyValueCalculation::class, 'serving_daily_value_calculation_id');
+    }
+
+    public function recipe(): BelongsTo
+    {
+        return $this->belongsTo(Recipe::class, 'source_recipe_id');
+    }
+
+    public function labelConfiguration(): HasOne
+    {
+        return $this->hasOne(LabelConfiguration::class, 'declared_nutrition_calculation_id');
     }
 
     public function components(): HasMany

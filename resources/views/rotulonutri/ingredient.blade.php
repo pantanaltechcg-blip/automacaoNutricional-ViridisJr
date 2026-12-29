@@ -1,6 +1,5 @@
 @extends('layouts.rotulonutri')
 
-@section('title', 'Cadastrar Ingrediente — RótuloNutri')
 @section('page', 'ingredient')
 @section('breadcrumb', 'Receita › Ingredientes')
 @section('heading', 'Cadastrar Ingrediente')

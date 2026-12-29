@@ -1,5 +1,5 @@
 import { requestJson } from '../api.js';
-import { extractLabelReadiness, renderDeclaredTable } from './table-format.js';
+import { extractLabelReadiness, renderDeclaredTable, renderReadinessPendingBanner } from './table-format.js';
 
 export async function init() {
     const root = document.getElementById('label-app');
@@ -218,28 +218,10 @@ export async function init() {
 
         const readiness = extractLabelReadiness(declared);
         if (!readiness.ready && banner) {
-            banner.classList.remove('hidden');
-            banner.className = 'rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-xs text-rn-ink';
-            const title = document.createElement('p');
-            title.className = 'font-semibold text-amber-900';
-            title.textContent = 'Resultado não apto à rotulagem definitiva (o PDF será marcado como rascunho técnico).';
-            banner.replaceChildren(title);
-            readiness.causes.forEach((c) => {
-                const p = document.createElement('p');
-                p.className = 'mt-1 text-amber-900/90';
-                p.textContent = c;
-                banner.appendChild(p);
+            renderReadinessPendingBanner(banner, declared, {
+                context: 'label',
+                regulatoryPendingUrl,
             });
-            if (regulatoryPendingUrl) {
-                const actions = document.createElement('div');
-                actions.className = 'mt-3';
-                const resolveLink = document.createElement('a');
-                resolveLink.href = regulatoryPendingUrl;
-                resolveLink.className = 'inline-flex items-center rounded-xl bg-amber-900 hover:bg-amber-950 text-white px-3.5 py-2 text-xs font-semibold transition-colors';
-                resolveLink.textContent = 'Resolver pendências regulatórias';
-                actions.appendChild(resolveLink);
-                banner.appendChild(actions);
-            }
         }
     }
 

@@ -1,6 +1,5 @@
 @extends('layouts.rotulonutri')
 
-@section('title', 'Açúcares Adicionados — RótuloNutri')
 @section('page', 'added-sugars')
 @section('breadcrumb', 'Receitas › Formulação de Açúcares Adicionados')
 @section('heading', 'Formulação de Açúcares Adicionados')
@@ -62,7 +61,7 @@
                        class="rounded-xl bg-rn-input border border-rn-border px-3 py-2 text-xs text-rn-ink">
             </div>
             <div class="flex flex-col gap-1">
-                <label for="as-change-reason" class="text-xs font-medium text-rn-ink">Motivo da revisão {{ $latestVersion ? '*' : '(opcional na v1)' }}</label>
+                <label for="as-change-reason" class="text-xs font-medium text-rn-ink">Motivo da revisão {{ $latestVersion ? '*' : '(opcional)' }}</label>
                 <input id="as-change-reason"
                        type="text"
                        placeholder="Ex.: Atualização de ficha técnica"

@@ -303,7 +303,7 @@ class RegulatoryNutrientResolutionTest extends TestCase
         $this->assertSame('Peso líquido: 200 g', $labelCfg['net_weight_label']);
         $this->assertSame('4', $labelCfg['servings_per_package_text']);
 
-        // 8. PDF definitivo NÃO contém a tarja de rascunho técnico nem rodapé legado "**VD não estabelecido" e usa vírgula decimal PT-BR
+        // 8. PDF definitivo NÃO contém a tarja de rascunho nem rodapé legado "**VD não estabelecido" e usa vírgula decimal PT-BR
         $pdfRes = $this->get("/rotulos/{$readyDeclared['id']}/pdf")->assertOk();
         $pdfRes->assertHeader('Content-Type', 'application/pdf');
         $pdfContent = $pdfRes->getContent();
@@ -311,7 +311,7 @@ class RegulatoryNutrientResolutionTest extends TestCase
         $this->assertStringNotContainsString('VD n', $pdfContent);
         $this->assertStringNotContainsString('(**)', $pdfContent);
         $this->assertStringContainsString('Por', $pdfContent);
-        $this->assertStringContainsString(': 4)', $pdfContent);
+        $this->assertStringContainsString('embalagem: 4', $pdfContent);
         $this->assertStringContainsString('(0,0)', $pdfContent);
 
         // 8. Segunda receita usando o mesmo alimento TACO recebe sugestão opt-in da resolução autorizada!
